@@ -928,7 +928,7 @@ export default function CrearMisioneroForm({
             <Buscador
               etiqueta="Cuál"
               ayuda="Sólo las que no tiene nadie ahora mismo. Escribí parte del Código o de la numeración anterior."
-              placeholder="JOV 0012"
+              placeholder="JOV 00012"
               mono
               value={peregrinaId}
               opciones={disponibles.map((p) =>

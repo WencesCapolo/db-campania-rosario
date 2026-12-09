@@ -83,7 +83,7 @@ export default function EditarUsuario({
         <>
           <p className="mt-3 text-base leading-relaxed">
             El acceso de{" "}
-            <strong>{email || "este usuario sin identidad"}</strong>. El cambio
+            <strong className="wrap-anywhere">{email || "este usuario sin identidad"}</strong>. El cambio
             vale desde su próximo ingreso.
           </p>
 

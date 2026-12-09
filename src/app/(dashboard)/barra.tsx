@@ -110,7 +110,7 @@ export function Barra(props: Props) {
           </span>
         </Link>
 
-        <nav aria-label="Secciones" className="ml-auto flex items-center gap-2">
+        <nav aria-label="Secciones" className="ml-auto flex flex-wrap items-center gap-2">
           {destinos(props).map(({ ruta, href, texto }) => {
             const actual = pathname.startsWith(ruta);
 

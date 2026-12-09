@@ -132,7 +132,7 @@ function FilaRevisada({
 }) {
   return (
     <li className="space-y-1 px-4 py-3 text-base">
-      <p className="text-tinta">
+      <p className="wrap-anywhere text-tinta">
         <span className="font-semibold">Fila {fila.numero}</span>
         {" · "}
         {descripcion.titulo}

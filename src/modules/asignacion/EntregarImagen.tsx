@@ -281,7 +281,7 @@ export function FormularioDeEntrega({
         <Buscador
           etiqueta="¿Qué Peregrina?"
           ayuda="Escribí parte del Código o de la numeración anterior."
-          placeholder="JOV 0012"
+          placeholder="JOV 00012"
           mono
           value={peregrinaId}
           opciones={peregrinas.map((p) => opcionDePeregrina(p))}
