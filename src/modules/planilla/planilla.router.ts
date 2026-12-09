@@ -4,19 +4,16 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/get-current-user";
 import { aResultado } from "@/lib/errors";
 import { PlanillaService } from "./planilla.service";
-import { PlanillaDeInvitacionesService } from "./planilla.invitaciones.service";
 import {
   MAXIMO_DE_BYTES,
   MAXIMO_DE_FILAS,
   type ActionResult,
   type RevisionDTO,
-  type RevisionDeInvitacionesDTO,
   type TotalesDeCargaDTO,
 } from "./planilla.types";
 
 /**
- * PlanillaRouter — revisar e importar, de Misioneros (ADR 0017) y de
- * Invitaciones (ADR 0018). Las descargas son route handlers, porque devuelven
+ * PlanillaRouter — revisar e importar Misioneros (ADR 0017). Las descargas son route handlers, porque devuelven
  * un archivo y no un resultado.
  *
  * Resuelve el Actor, saca el archivo del formulario y delega. Que el archivo
@@ -67,28 +64,5 @@ export async function importarPlanillaAction(
     revalidatePath("/peregrina");
     revalidatePath("/tablero");
   }
-  return resultado;
-}
-
-export async function revisarInvitacionesAction(
-  datos: FormData
-): Promise<ActionResult<RevisionDeInvitacionesDTO>> {
-  const actor = await getCurrentUser();
-  const archivo = await archivoDe(datos);
-  if (!archivo.ok) return archivo;
-  return aResultado(() => PlanillaDeInvitacionesService.revisar(actor, archivo.data));
-}
-
-export async function importarInvitacionesAction(
-  datos: FormData
-): Promise<ActionResult<number>> {
-  const actor = await getCurrentUser();
-  const archivo = await archivoDe(datos);
-  if (!archivo.ok) return archivo;
-
-  const resultado = await aResultado(() =>
-    PlanillaDeInvitacionesService.importar(actor, archivo.data)
-  );
-  if (resultado.ok) revalidatePath("/admin/users");
   return resultado;
 }

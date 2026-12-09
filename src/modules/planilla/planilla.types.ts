@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { filtrosDeMisioneroSchema } from "@/modules/misionero/misionero.types";
-import type { Role } from "@/modules/user/user.schema";
 
 /**
  * Planillas de Excel — ADR 0017.
@@ -8,7 +7,6 @@ import type { Role } from "@/modules/user/user.schema";
  * Exportar es una lectura con los filtros de la pantalla. Importar crea
  * Misioneros, cada uno con una imagen opcional que se le entrega, y es todo o
  * nada: se revisa, y sólo una planilla sin errores se carga, en una transacción.
- * Una planilla de Invitaciones (ADR 0018) sigue los mismos pasos.
  */
 
 /** Más que esto no es una carga a mano: es una migración, y se hace de otra forma. */
@@ -99,28 +97,6 @@ export interface TotalesDeCargaDTO {
   imagenesNuevas: number;
   entregas: number;
 }
-
-// ── Invitaciones — ADR 0018 ───────────────────────────────────────────────────
-
-export const HOJA_DE_INVITACIONES = "Invitaciones";
-
-export const COLUMNAS_DE_INVITACION = {
-  email: "Correo",
-  rol: "Rol",
-  diocesis: "Diócesis/Localidad",
-} as const;
-
-/** Una fila de la planilla de Invitaciones, como la revisión la entendió. */
-export interface InvitacionRevisadaDTO extends FilaConProblemasDTO {
-  /** El correo, como quedaría guardado si se entendió, o como está escrito. */
-  email: string;
-  /** Null cuando la celda no nombra un rol. */
-  rol: Role | null;
-  /** La etiqueta de la Diócesis/Localidad, cuando se encontró. */
-  diocesis: string | null;
-}
-
-export type RevisionDeInvitacionesDTO = RevisionDe<InvitacionRevisadaDTO>;
 
 // ── Filtros de las descargas ──────────────────────────────────────────────────
 

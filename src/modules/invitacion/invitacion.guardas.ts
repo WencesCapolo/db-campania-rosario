@@ -5,9 +5,6 @@ import { InvitacionRepository } from "./invitacion.repository";
  * Why each of these normalised emails cannot be invited, by email: it already
  * has a Usuario, or an invitation still pending. An email that is free is not
  * in the map.
- *
- * One rule for the invitation by hand and the one from a planilla (ADR 0018),
- * and one read per table however many emails a planilla brings.
  */
 export async function motivosParaNoInvitar(
   emails: string[]

@@ -5,9 +5,8 @@ import Campo from "@/components/Campo";
 import type { ActionResult } from "@/lib/action-result";
 
 /**
- * Lo que comparten los diálogos que suben una planilla — la de Misioneros
- * (ADR 0017) y la de Invitaciones (ADR 0018): el avance, el pie con los
- * botones, el campo del archivo y el envío.
+ * Los pasos del diálogo que sube una planilla (ADR 0017): el avance, el pie
+ * con los botones, el campo del archivo y el envío.
  */
 
 /**

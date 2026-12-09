@@ -4,9 +4,9 @@ import { claveDeTitulo, leerHoja, type FilaLeida, type ValorLeido } from "./plan
 import { MAXIMO_DE_BYTES, MAXIMO_DE_FILAS } from "./planilla.types";
 
 /**
- * Lo que toda planilla que se sube comparte, sea de Misioneros o de
- * Invitaciones: el tamaño, las columnas obligatorias, el texto de una celda y
- * la Diócesis/Localidad que nombra.
+ * Lo que se lee de una planilla que se sube antes de entender sus filas: el
+ * tamaño, las columnas obligatorias, el texto de una celda y la
+ * Diócesis/Localidad que nombra.
  */
 
 /**

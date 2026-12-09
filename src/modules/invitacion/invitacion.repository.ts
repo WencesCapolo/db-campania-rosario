@@ -61,12 +61,6 @@ export class InvitacionRepository {
     return row;
   }
 
-  /** One statement, so a planilla's invitations land all together or not at all. */
-  static async crearVarias(filas: NewInvitacionRow[]): Promise<void> {
-    if (filas.length === 0) return;
-    await conexion().insert(invitacion).values(filas);
-  }
-
   /**
    * Marks an invitation accepted, and only if it is still pending.
    *
@@ -96,16 +90,3 @@ export class InvitacionRepository {
   }
 }
 
-const CLAVE_EMAIL_PENDIENTE = "invitacion_email_pendiente_key";
-
-/**
- * Whether an insert failed because the email already has a pending invitation:
- * somebody invited it between the check and the write.
- */
-export function esInvitacionPendienteRepetida(error: unknown): boolean {
-  for (let actual: unknown = error; actual instanceof Error; actual = actual.cause) {
-    const { code, constraint } = actual as { code?: unknown; constraint?: unknown };
-    if (code === "23505" && constraint === CLAVE_EMAIL_PENDIENTE) return true;
-  }
-  return false;
-}
