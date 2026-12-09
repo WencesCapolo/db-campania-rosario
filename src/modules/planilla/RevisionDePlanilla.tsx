@@ -92,7 +92,7 @@ function ListaDeFilas({ titulo, filas }: { titulo: string; filas: FilaRevisadaDT
 function FilasPlegadas({ titulo, filas }: { titulo: string; filas: FilaRevisadaDTO[] }) {
   return (
     <details className="rounded-control border-2 border-borde">
-      <summary className="flex min-h-12 cursor-pointer items-center px-4 text-base font-semibold text-tinta">
+      <summary className="flex min-h-12 cursor-pointer items-center px-4 py-2 text-base font-semibold text-tinta">
         {titulo}
       </summary>
       <ul className="divide-y divide-borde border-t-2 border-borde">
