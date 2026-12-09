@@ -132,7 +132,7 @@ A Peregrina stops existing in the system, together with every Asignación it eve
 _Avoid_: Eliminar; using it for a baja
 
 **Planilla**:
-An Excel file (`.xlsx`). Two directions: a listado of Peregrinas or Misioneros **downloaded** with the filters on screen, and a planilla of new Misioneros **loaded** — each row one person, optionally with the image assigned to them: the Código of one already in the system, or the data of a new one. Loading is all or nothing: it is *revisada* first, and one row with an error means no row is loaded. It only creates; it never changes a record that exists (ADR 0017).
+An Excel file (`.xlsx`). Two directions: a listado of Peregrinas or Misioneros **downloaded** with the filters on screen, and a planilla of one Diócesis/Localidad **loaded** — each row a Misionero, a Misionero with the image assigned to them, or only an image, registered without handing it to anybody. The image is the Código of one already in the system, or the data of a new one. The *revisión* marks each row nueva, ya cargada or conflicto: a ya cargada row is already in the system — same Misionero in the same Diócesis/Localidad, and the same image already held by them — and is skipped; a conflicto matches in part and is an error. Loading is all or nothing: one row with an error means no row is loaded. It only creates; it never changes a record that exists (ADR 0017, 0021).
 _Avoid_: Excel, CSV, Importación masiva, Reporte
 
 **Registro de cambios**:

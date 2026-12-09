@@ -1,37 +1,19 @@
-import type { ReactNode } from "react";
+import Insignia from "@/components/Insignia";
 import Mensaje from "@/components/Mensaje";
 import type {
-  FilaConProblemasDTO,
-  RevisionDe,
+  FilaRevisadaDTO,
+  RevisionDTO,
   TotalesDeCargaDTO,
 } from "@/modules/planilla/planilla.types";
 
 /**
- * Lo que la revisión de una planilla dice, fila por fila — ADR 0017.
+ * Lo que la revisión de una planilla dice, fila por fila — ADR 0017 y 0021.
  *
  * Primero lo que hay que corregir, después lo que conviene mirar, y al final,
- * plegado, lo que está bien: con quinientas filas, las buenas empujarían las
- * que hay que corregir fuera de la pantalla.
- *
- * Sirve a cualquier planilla: `resumen` dice qué se carga, y `describir` qué
- * trae cada fila — un Misionero y su imagen, o un correo y su rol.
+ * plegado, lo que se carga y lo que se saltea porque ya estaba: con quinientas
+ * filas, las buenas empujarían las que hay que corregir fuera de la pantalla.
  */
-
-/** Qué trae una fila: lo que la nombra, y un renglón más si hace falta. */
-export interface DescripcionDeFila {
-  titulo: string;
-  detalle?: ReactNode;
-}
-
-export function Revision<F extends FilaConProblemasDTO>({
-  revision,
-  resumen,
-  describir,
-}: {
-  revision: RevisionDe<F>;
-  resumen: string;
-  describir: (fila: F) => DescripcionDeFila;
-}) {
+export function Revision({ revision }: { revision: RevisionDTO }) {
   if (revision.errores.length > 0) {
     return (
       <Mensaje tono="alerta">
@@ -43,28 +25,15 @@ export function Revision<F extends FilaConProblemasDTO>({
   }
 
   const conErrores = revision.filas.filter((f) => f.errores.length > 0);
-  const conAvisos = revision.filas.filter(
-    (f) => f.errores.length === 0 && f.avisos.length > 0
-  );
-  const bien = revision.filas.filter(
-    (f) => f.errores.length === 0 && f.avisos.length === 0
-  );
+  const sinErrores = revision.filas.filter((f) => f.errores.length === 0);
+  const conAvisos = sinErrores.filter((f) => f.avisos.length > 0);
+  const nuevas = sinErrores.filter((f) => !f.yaCargada && f.avisos.length === 0);
+  const yaCargadas = sinErrores.filter((f) => f.yaCargada && f.avisos.length === 0);
+  const { totales } = revision;
 
   return (
     <div className="space-y-4">
-      {revision.lista ? (
-        <Mensaje tono="exito">
-          <p className="font-semibold">
-            {revision.filas.length === 1
-              ? "La fila está bien."
-              : `Las ${revision.filas.length} filas están bien.`}
-          </p>
-          <p>{resumen}</p>
-          {conAvisos.length > 0 && (
-            <p>Mirá los avisos de abajo antes de confirmar.</p>
-          )}
-        </Mensaje>
-      ) : (
+      {!revision.lista ? (
         <Mensaje tono="alerta">
           <p className="font-semibold">
             {conErrores.length === 1
@@ -76,68 +45,79 @@ export function Revision<F extends FilaConProblemasDTO>({
             volvé a subirla.
           </p>
         </Mensaje>
+      ) : hayQueCargar(totales) ? (
+        <Mensaje tono="exito">
+          <p className="font-semibold">{resumen(totales, "Se van a cargar")}</p>
+          {totales.yaCargadas > 0 && <p>{salteadas(totales.yaCargadas)}</p>}
+          {conAvisos.length > 0 && <p>Mirá los avisos de abajo antes de confirmar.</p>}
+        </Mensaje>
+      ) : (
+        <Mensaje tono="neutro">
+          <p className="font-semibold">Todo lo de la planilla ya estaba cargado.</p>
+          <p>No hay nada para cargar.</p>
+        </Mensaje>
       )}
 
-      {conErrores.length > 0 && (
-        <ListaDeFilas titulo="Para corregir" filas={conErrores} describir={describir} />
+      {conErrores.length > 0 && <ListaDeFilas titulo="Para corregir" filas={conErrores} />}
+      {conAvisos.length > 0 && <ListaDeFilas titulo="Para mirar" filas={conAvisos} />}
+      {nuevas.length > 0 && (
+        <FilasPlegadas
+          titulo={cantidad(nuevas.length, "fila nueva", "filas nuevas")}
+          filas={nuevas}
+        />
       )}
-      {conAvisos.length > 0 && (
-        <ListaDeFilas titulo="Para mirar" filas={conAvisos} describir={describir} />
-      )}
-      {bien.length > 0 && (
-        // Plegadas: con quinientas filas, las que están bien empujarían las
-        // que hay que corregir fuera de la pantalla.
-        <details className="rounded-control border-2 border-borde">
-          <summary className="flex min-h-12 cursor-pointer items-center px-4 text-base font-semibold text-tinta">
-            {bien.length === 1 ? "1 fila sin problemas" : `${bien.length} filas sin problemas`}
-          </summary>
-          <ul className="divide-y divide-borde border-t-2 border-borde">
-            {bien.map((f) => (
-              <FilaRevisada key={f.numero} fila={f} descripcion={describir(f)} />
-            ))}
-          </ul>
-        </details>
+      {yaCargadas.length > 0 && (
+        <FilasPlegadas
+          titulo={`${cantidad(yaCargadas.length, "fila ya estaba cargada", "filas ya estaban cargadas")} (se saltean)`}
+          filas={yaCargadas}
+        />
       )}
     </div>
   );
 }
 
-function ListaDeFilas<F extends FilaConProblemasDTO>({
-  titulo,
-  filas,
-  describir,
-}: {
-  titulo: string;
-  filas: F[];
-  describir: (fila: F) => DescripcionDeFila;
-}) {
+function ListaDeFilas({ titulo, filas }: { titulo: string; filas: FilaRevisadaDTO[] }) {
   return (
     <div className="space-y-2">
       <h3 className="text-lg font-bold text-tinta">{titulo}</h3>
       <ul className="divide-y divide-borde rounded-control border-2 border-borde">
         {filas.map((f) => (
-          <FilaRevisada key={f.numero} fila={f} descripcion={describir(f)} />
+          <FilaRevisada key={f.numero} fila={f} />
         ))}
       </ul>
     </div>
   );
 }
 
-function FilaRevisada({
-  fila,
-  descripcion,
-}: {
-  fila: FilaConProblemasDTO;
-  descripcion: DescripcionDeFila;
-}) {
+function FilasPlegadas({ titulo, filas }: { titulo: string; filas: FilaRevisadaDTO[] }) {
+  return (
+    <details className="rounded-control border-2 border-borde">
+      <summary className="flex min-h-12 cursor-pointer items-center px-4 text-base font-semibold text-tinta">
+        {titulo}
+      </summary>
+      <ul className="divide-y divide-borde border-t-2 border-borde">
+        {filas.map((f) => (
+          <FilaRevisada key={f.numero} fila={f} />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function FilaRevisada({ fila }: { fila: FilaRevisadaDTO }) {
   return (
     <li className="space-y-1 px-4 py-3 text-base">
       <p className="wrap-anywhere text-tinta">
         <span className="font-semibold">Fila {fila.numero}</span>
         {" · "}
-        {descripcion.titulo}
+        {fila.misionero ?? "Sólo una imagen"}
       </p>
-      {descripcion.detalle && <p className="text-tinta-suave">{descripcion.detalle}</p>}
+      {fila.imagen && (
+        <p className="text-tinta-suave">
+          Imagen: <span className="font-mono">{fila.imagen}</span>
+        </p>
+      )}
+      {fila.yaCargada && <Insignia>Ya cargada, se saltea</Insignia>}
       {fila.errores.map((e) => (
         <p key={e} className="flex items-start gap-2 font-semibold text-peligro">
           <span aria-hidden>✕</span>
@@ -158,14 +138,23 @@ export function cantidad(n: number, uno: string, varios: string): string {
   return `${n} ${n === 1 ? uno : varios}`;
 }
 
+export function hayQueCargar(t: TotalesDeCargaDTO): boolean {
+  return t.misioneros + t.imagenesNuevas + t.entregas > 0;
+}
+
+export function salteadas(n: number): string {
+  return n === 1
+    ? "1 fila ya estaba cargada y se saltea."
+    : `${n} filas ya estaban cargadas y se saltean.`;
+}
+
 export function resumen(t: TotalesDeCargaDTO, verbo: string): string {
-  const partes = [cantidad(t.misioneros, "Misionero", "Misioneros")];
+  const partes: string[] = [];
+  if (t.misioneros > 0) partes.push(cantidad(t.misioneros, "Misionero", "Misioneros"));
   if (t.imagenesNuevas > 0) {
     partes.push(cantidad(t.imagenesNuevas, "imagen nueva", "imágenes nuevas"));
   }
-  if (t.entregas > 0) {
-    partes.push(cantidad(t.entregas, "entrega", "entregas"));
-  }
+  if (t.entregas > 0) partes.push(cantidad(t.entregas, "entrega", "entregas"));
   const lista =
     partes.length === 1
       ? partes[0]

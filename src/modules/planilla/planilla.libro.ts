@@ -39,7 +39,10 @@ export interface HojaDeSalida {
    * encabezado.
    */
   oculta?: boolean;
-  /** Cuántas filas vacías llevan desplegables, en una plantilla. */
+  /**
+   * Cuántas filas vacías llevan desplegables, en una plantilla. Una plantilla
+   * se bloquea salvo esas filas (ADR 0021).
+   */
   filasParaLlenar?: number;
 }
 
@@ -124,6 +127,21 @@ export async function escribirLibro(hojas: HojaDeSalida[]): Promise<Buffer> {
         from: { row: 1, column: 1 },
         to: { row: 1, column: hoja.columnas.length },
       };
+    }
+
+    // Ordena a quien llena, no protege nada: la protección de Excel se saca en
+    // un minuto y sin contraseña. El control es la revisión del servidor.
+    if (hasta > 0) {
+      for (let fila = 2; fila <= hasta + 1; fila++) {
+        for (let col = 1; col <= hoja.columnas.length; col++) {
+          ws.getCell(fila, col).protection = { locked: false };
+        }
+      }
+      await ws.protect("", {
+        selectLockedCells: true,
+        selectUnlockedCells: true,
+        formatColumns: true,
+      });
     }
   }
 

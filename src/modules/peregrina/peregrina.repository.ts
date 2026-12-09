@@ -423,6 +423,39 @@ export class PeregrinaRepository {
   }
 
   /**
+   * The images carrying any of these Numeraciones anteriores, in every
+   * Diócesis/Localidad: it is not unique (ADR 0012), so which Diócesis counts is
+   * the caller's to say.
+   */
+  static async findByNumeracionesAnteriores(
+    numeraciones: readonly string[],
+  ): Promise<PeregrinaConTerritorio[]> {
+    if (numeraciones.length === 0) return [];
+    return leerVarias(
+      conTerritorio().where(
+        inArray(peregrina.numeracionAnterior, [...numeraciones]),
+      ),
+    );
+  }
+
+  /** The images these Misioneros have, on their own or with their spouse. */
+  static async findACargoDe(
+    misioneroIds: readonly string[],
+  ): Promise<PeregrinaConTerritorio[]> {
+    if (misioneroIds.length === 0) return [];
+    const ids = [...misioneroIds];
+    return leerVarias(
+      conTerritorio().where(
+        or(
+          inArray(peregrina.misioneroActualId, ids),
+          inArray(esposoA.id, ids),
+          inArray(esposoB.id, ids),
+        ),
+      ),
+    );
+  }
+
+  /**
    * Whether a Código is already written on some image — the unique index covers
    * every row, so this does too: a Código is unique across the country.
    */

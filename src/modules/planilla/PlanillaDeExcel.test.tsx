@@ -30,18 +30,19 @@ vi.mock("next/navigation", async (importOriginal) => ({
   useRouter: () => ({ refresh }),
 }));
 
-const totales = { misioneros: 2, imagenesNuevas: 1, entregas: 1 };
+const totales = { misioneros: 2, imagenesNuevas: 1, entregas: 1, yaCargadas: 0 };
 
 const conErrores: RevisionDTO = {
   errores: [],
   lista: false,
   totales,
   filas: [
-    { numero: 2, misionero: "Gómez, Ana", imagen: "CBA JOV 00001 (nueva)", errores: [], avisos: [] },
+    { numero: 2, misionero: "Gómez, Ana", imagen: "CBA JOV 00001 (nueva)", yaCargada: false, errores: [], avisos: [] },
     {
       numero: 3,
       misionero: "Pérez, Juan",
       imagen: null,
+      yaCargada: false,
       errores: ["No encontramos la Diócesis/Localidad «Atlántida»."],
       avisos: [],
     },
@@ -57,6 +58,7 @@ const lista: RevisionDTO = {
       numero: 3,
       misionero: "Pérez, Juan",
       imagen: null,
+      yaCargada: false,
       errores: [],
       avisos: ["Ya hay un Misionero con este nombre en esta Diócesis/Localidad."],
     },
@@ -160,7 +162,7 @@ describe("importar", () => {
     await expect
       .element(pantalla.getByText(/Ya hay un Misionero con este nombre/))
       .toBeVisible();
-    await pantalla.getByRole("button", { name: "Cargar 2 Misioneros" }).click();
+    await pantalla.getByRole("button", { name: "Cargar 2 filas nuevas" }).click();
 
     await expect.element(pantalla.getByText("La planilla se cargó.")).toBeVisible();
     await expect

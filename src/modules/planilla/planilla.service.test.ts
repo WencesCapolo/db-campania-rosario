@@ -15,11 +15,11 @@ import type { CurrentUser } from "@/modules/user/user.types";
 import { ValidacionError } from "@/lib/errors";
 
 /**
- * ADR 0017 — planillas.
+ * ADR 0017 y 0021 — planillas.
  *
  * Importar es todo o nada: la revisión no escribe, y una planilla con un solo
  * error no carga ninguna fila. Las mismas reglas que el alta a mano, fila por
- * fila. Exportar trae las filas que el listado cuenta.
+ * fila, y lo que ya está se saltea. Exportar trae las filas que el listado cuenta.
  */
 
 let territorio: TerritorioDePrueba;
@@ -61,6 +61,16 @@ async function cuantosMisioneros() {
   return (await MisioneroService.listPagina(responsable, {})).total;
 }
 
+/** Misioneros, imágenes y Asignaciones: todo lo que una planilla escribe. */
+async function loQueHay() {
+  const imagenes = await PeregrinaService.listPagina(responsable, {});
+  let asignaciones = 0;
+  for (const p of imagenes.filas) {
+    asignaciones += (await AsignacionService.historialDePeregrina(responsable, p.id)).length;
+  }
+  return { misioneros: await cuantosMisioneros(), imagenes: imagenes.total, asignaciones };
+}
+
 describe("revisar", () => {
   it("dice qué se cargaría, y no escribe nada", async () => {
     const libre = await PeregrinaService.create(responsable, {
@@ -82,10 +92,15 @@ describe("revisar", () => {
     expect(revision.errores).toEqual([]);
     expect(revision.filas.flatMap((f) => f.errores)).toEqual([]);
     expect(revision.lista).toBe(true);
-    expect(revision.totales).toEqual({ misioneros: 3, imagenesNuevas: 1, entregas: 2 });
+    expect(revision.totales).toEqual({
+      misioneros: 3,
+      imagenesNuevas: 1,
+      entregas: 2,
+      yaCargadas: 0,
+    });
     expect(revision.filas.map((f) => f.imagen)).toEqual([
       null,
-      `${libre.codigo} (ya cargada)`,
+      `${libre.codigo} (ya registrada)`,
       "CBA JOV 00001 (nueva)",
     ]);
     expect(revision.filas[0]?.numero).toBe(2);
@@ -251,7 +266,7 @@ describe("revisar", () => {
     expect(d?.errores.join(" ")).toMatch(/fecha válida/);
   });
 
-  it("avisa, sin frenar, de alguien con el mismo nombre en la misma Diócesis", async () => {
+  it("saltea a quien ya está, y avisa del homónimo que no se distingue", async () => {
     await crearMisioneroDirecto({
       diocesisLocalidadId: territorio.villaMaria.id,
       createdById: responsable.id,
@@ -261,12 +276,75 @@ describe("revisar", () => {
 
     const revision = await PlanillaService.revisar(
       responsable,
-      await planilla([persona("gomez"), persona("Gómez")])
+      await planilla([
+        persona("gomez"),
+        persona("Gómez", { modalidad: "JOV" }),
+        persona("Pérez"),
+        persona("perez"),
+      ])
+    );
+
+    const [yaEsta, homonimo, uno, otro] = revision.filas;
+    expect(revision.lista).toBe(true);
+    expect(yaEsta?.yaCargada).toBe(true);
+    expect(homonimo?.yaCargada).toBe(false);
+    expect(homonimo?.avisos.join(" ")).toMatch(/Ya hay un Misionero con este nombre/);
+    expect(uno?.avisos.join(" ")).toMatch(/más de una fila \(4, 5\)/);
+    expect(otro?.avisos.join(" ")).toMatch(/más de una fila \(4, 5\)/);
+  });
+
+  it("un Misionero que ya está con una imagen que no tiene es un conflicto", async () => {
+    await crearMisioneroDirecto({
+      diocesisLocalidadId: territorio.villaMaria.id,
+      createdById: responsable.id,
+      nombre: "Ana",
+      apellido: "Gómez",
+    });
+
+    const revision = await PlanillaService.revisar(
+      responsable,
+      await planilla([persona("Nueva"), persona("Gómez", { modalidad: "FAM", numero: 5 })])
+    );
+
+    expect(revision.lista).toBe(false);
+    expect(revision.filas[1]?.errores.join(" ")).toMatch(/la imagen de la fila no la tiene él/);
+  });
+
+  it("reconoce como ya cargado el Código pintado con cuatro cifras", async () => {
+    const imagen = await PeregrinaService.create(responsable, {
+      tipo: "peregrina",
+      modalidad: "FAM",
+      numero: 7,
+      diocesisLocalidadId: territorio.villaMaria.id,
+    });
+    const quien = await crearMisioneroDirecto({
+      diocesisLocalidadId: territorio.villaMaria.id,
+      createdById: responsable.id,
+      nombre: "Ana",
+      apellido: "Gómez",
+    });
+    await AsignacionService.asignar(responsable, {
+      peregrinaId: imagen.id,
+      tenedor: { tipo: "persona", id: quien.id },
+    });
+
+    const revision = await PlanillaService.revisar(
+      responsable,
+      await planilla([persona("Gómez", { codigo: "cba fam 0007" })])
     );
 
     expect(revision.lista).toBe(true);
-    expect(revision.filas[0]?.avisos.join(" ")).toMatch(/Ya hay un Misionero con este nombre/);
-    expect(revision.filas[0]?.avisos.join(" ")).toMatch(/más de una fila \(2, 3\)/);
+    expect(revision.filas[0]?.yaCargada).toBe(true);
+    expect(revision.filas[0]?.imagen).toBe("CBA FAM 00007");
+  });
+
+  it("una fila sin Misionero ni imagen es un error", async () => {
+    const revision = await PlanillaService.revisar(
+      responsable,
+      await planilla([{ diocesis: "Villa María (Córdoba)" }])
+    );
+
+    expect(revision.filas[0]?.errores.join(" ")).toMatch(/ni un Misionero ni una imagen/);
   });
 });
 
@@ -291,7 +369,7 @@ describe("importar", () => {
       ])
     );
 
-    expect(totales).toEqual({ misioneros: 3, imagenesNuevas: 1, entregas: 2 });
+    expect(totales).toEqual({ misioneros: 3, imagenesNuevas: 1, entregas: 2, yaCargadas: 0 });
 
     const misioneros = await MisioneroService.listFiltrados(responsable, {});
     const porApellido = new Map(
@@ -333,23 +411,49 @@ describe("importar", () => {
     expect((await PeregrinaService.listPagina(responsable, {})).total).toBe(0);
   });
 
-  it("subir dos veces la misma planilla de una imagen ya cargada no la entrega dos veces", async () => {
+  it("una fila de sólo una imagen la registra sin entregarla", async () => {
+    const totales = await PlanillaService.importar(
+      responsable,
+      await planilla([{ diocesis: "Villa María (Córdoba)", modalidad: "FAM", numero: 12 }])
+    );
+
+    expect(totales).toEqual({ misioneros: 0, imagenesNuevas: 1, entregas: 0, yaCargadas: 0 });
+    const imagen = (await PeregrinaService.listPagina(responsable, {})).filas[0];
+    expect(imagen?.codigo).toBe("CBA FAM 00012");
+    expect(imagen?.tenenciaActual).toBeNull();
+    expect(await cuantosMisioneros()).toBe(0);
+  });
+
+  it("volver a subir una planilla ya cargada saltea todas las filas y no escribe nada", async () => {
     const libre = await PeregrinaService.create(responsable, {
       tipo: "peregrina",
       modalidad: "FAM",
       diocesisLocalidadId: territorio.villaMaria.id,
     });
-    const archivo = await planilla([persona("Gómez", { codigo: libre.codigo ?? "" })]);
+    const archivo = await planilla([
+      persona("Sola"),
+      persona("Con Una Vieja", { codigo: libre.codigo ?? "" }),
+      persona("Con Número", { modalidad: "JOV", numero: 4 }),
+      persona("Con Numeración", { modalidad: "JOV", numeracionAnterior: "Peregrina 7" }),
+      persona("Sin Número", { modalidad: "MAT" }),
+      { diocesis: "Villa María (Córdoba)", modalidad: "FAM", numero: 20 },
+      { diocesis: "Villa María (Córdoba)", modalidad: "FAM", numeracionAnterior: "Vieja 3" },
+    ]);
 
     await PlanillaService.importar(responsable, archivo);
-    await expect(PlanillaService.importar(responsable, archivo)).rejects.toThrow(
-      ValidacionError
-    );
+    const antes = await loQueHay();
 
-    expect(await cuantosMisioneros()).toBe(1);
-    expect(
-      await AsignacionService.historialDePeregrina(responsable, libre.id)
-    ).toHaveLength(1);
+    const revision = await PlanillaService.revisar(responsable, archivo);
+    expect(revision.filas.flatMap((f) => [...f.errores, ...f.avisos])).toEqual([]);
+    expect(revision.filas.every((f) => f.yaCargada)).toBe(true);
+
+    expect(await PlanillaService.importar(responsable, archivo)).toEqual({
+      misioneros: 0,
+      imagenesNuevas: 0,
+      entregas: 0,
+      yaCargadas: 7,
+    });
+    expect(await loQueHay()).toEqual(antes);
   });
 });
 
@@ -359,7 +463,8 @@ describe("plantilla", () => {
 
     const hoja = libro.getWorksheet("Misioneros");
     const titulos = (hoja?.getRow(1).values as unknown[]).slice(1);
-    expect(titulos).toContain("Apellido *");
+    expect(titulos).toContain("Apellido");
+    expect(titulos).toContain("Diócesis/Localidad *");
     expect(titulos).toContain(COLUMNAS.codigo);
 
     const listas = libro.getWorksheet("Listas");
@@ -367,6 +472,19 @@ describe("plantilla", () => {
     const territorios = listas?.getColumn(1).values.filter(Boolean);
     expect(territorios).toContain("Villa María (Córdoba)");
     expect(listas?.getColumn(2).values.filter(Boolean)).toHaveLength(16);
+  });
+
+  it("está bloqueada salvo las celdas para llenar", async () => {
+    const hoja = (await leer(await PlanillaService.plantilla(responsable))).getWorksheet(
+      "Misioneros"
+    );
+
+    // exceljs lee la protección pero no la declara en sus tipos.
+    const { sheetProtection } = hoja as unknown as { sheetProtection?: { sheet?: boolean } };
+    expect(sheetProtection?.sheet).toBe(true);
+    expect(hoja?.getCell("A1").protection?.locked).not.toBe(false);
+    expect(hoja?.getCell("B2").protection?.locked).toBe(false);
+    expect(hoja?.getCell("O501").protection?.locked).toBe(false);
   });
 
   it("una plantilla vacía vuelta a subir no tiene filas", async () => {

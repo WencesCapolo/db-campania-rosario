@@ -15,7 +15,7 @@ import type {
   RevisionDTO,
   TotalesDeCargaDTO,
 } from "@/modules/planilla/planilla.types";
-import { Revision, cantidad, resumen } from "./RevisionDePlanilla";
+import { Revision, cantidad, hayQueCargar, resumen, salteadas } from "./RevisionDePlanilla";
 import { Avance, CampoDePlanilla, Pie, useSubidaDePlanilla } from "./PasosDePlanilla";
 
 /**
@@ -123,7 +123,8 @@ function Pasos({
       <div className="mt-4 space-y-4">
         <Mensaje tono="exito">
           <p className="font-semibold">La planilla se cargó.</p>
-          <p>{resumen(paso.totales, "Se cargaron")}</p>
+          {hayQueCargar(paso.totales) && <p>{resumen(paso.totales, "Se cargaron")}</p>}
+          {paso.totales.yaCargadas > 0 && <p>{salteadas(paso.totales.yaCargadas)}</p>}
         </Mensaje>
         <Boton
           onClick={() => {
@@ -196,12 +197,13 @@ function Pasos({
       {paso.n === "plantilla" && (
         <div className="space-y-4">
           <p className="text-base leading-relaxed text-tinta-suave">
-            Cada fila es un Misionero nuevo y, si se le asigna una imagen, esa
-            imagen: una ya cargada, por su Código, o una nueva, que queda
-            registrada. Si una fila tiene un error no se carga ninguna.
+            Cada fila es un Misionero nuevo, un Misionero con su imagen, o sólo
+            una imagen. Lo que ya estaba cargado se saltea. Si una fila tiene
+            un error no se carga ninguna.
           </p>
           <p className="text-base leading-relaxed text-tinta-suave">
-            Bajá la plantilla y llenala en Excel: una fila por Misionero.
+            Bajá la plantilla y llenala en Excel: una fila por Misionero o por
+            imagen.
             {propia &&
               ` Tu usuario carga sólo imágenes de ${MODALIDAD_LABELS[propia]}.`}
           </p>
@@ -249,18 +251,7 @@ function Pasos({
             Archivo:{" "}
             <span className="font-semibold text-tinta">{archivo?.name}</span>
           </p>
-          <Revision
-            revision={paso.revision}
-            resumen={resumen(paso.revision.totales, "Se van a cargar")}
-            describir={(f) => ({
-              titulo: f.misionero,
-              detalle: f.imagen && (
-                <>
-                  Imagen: <span className="font-mono">{f.imagen}</span>
-                </>
-              ),
-            })}
-          />
+          <Revision revision={paso.revision} />
           {error && <Mensaje tono="alerta">{error}</Mensaje>}
           <Pie>
             <Boton
@@ -273,7 +264,7 @@ function Pasos({
             >
               ← Subir otro archivo
             </Boton>
-            {paso.revision.lista && (
+            {paso.revision.lista && hayQueCargar(paso.revision.totales) && (
               <Boton
                 disabled={pendiente}
                 onClick={() =>
@@ -282,7 +273,11 @@ function Pasos({
               >
                 {pendiente
                   ? "Cargando…"
-                  : `Cargar ${cantidad(paso.revision.totales.misioneros, "Misionero", "Misioneros")}`}
+                  : `Cargar ${cantidad(
+                      paso.revision.filas.length - paso.revision.totales.yaCargadas,
+                      "fila nueva",
+                      "filas nuevas"
+                    )}`}
               </Boton>
             )}
           </Pie>

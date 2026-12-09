@@ -76,6 +76,7 @@ import { PlanillaRepository, type CargaDePlanilla } from "./planilla.repository"
 import {
   COLUMNAS,
   COLUMNAS_DE_IMAGEN_NUEVA,
+  COLUMNAS_DE_PERSONA,
   COLUMNAS_OBLIGATORIAS,
   HOJA_DE_MISIONEROS,
   MAXIMO_DE_FILAS,
@@ -264,9 +265,9 @@ export class PlanillaService {
 
   /**
    * La plantilla para importar, armada para este Actor: los desplegables salen
-   * de la base y de los enums, y el de Modalidad trae sólo las que el Actor
-   * carga — un Dirigente Joven ve una sola opción, porque cualquier otra
-   * terminaría en un error al revisar.
+   * de la base y de los enums, y traen sólo lo que el Actor carga — su
+   * Diócesis/Localidad, o todas para quien no tiene una, y sus Modalidades —
+   * porque cualquier otra opción terminaría en un error al revisar.
    */
   static async plantilla(actor: CurrentUser): Promise<Buffer> {
     const diocesis = diocesisPropia(actor);
@@ -291,8 +292,16 @@ export class PlanillaService {
       filasParaLlenar: MAXIMO_DE_FILAS,
       filas: [],
       columnas: [
-        { titulo: COLUMNAS.nombre, ancho: 18, obligatoria: true },
-        { titulo: COLUMNAS.apellido, ancho: 18, obligatoria: true },
+        {
+          titulo: COLUMNAS.nombre,
+          ancho: 18,
+          ayuda: "Vacío si la fila trae sólo una imagen.",
+        },
+        {
+          titulo: COLUMNAS.apellido,
+          ancho: 18,
+          ayuda: "Vacío si la fila trae sólo una imagen.",
+        },
         { titulo: COLUMNAS.telefono, ancho: 16 },
         { titulo: COLUMNAS.whatsapp, ancho: 16 },
         { titulo: COLUMNAS.email, ancho: 26 },
@@ -301,7 +310,7 @@ export class PlanillaService {
           ancho: 34,
           obligatoria: true,
           lista: rango("A", listas.diocesis.length),
-          ayuda: "Elegila de la lista. Una imagen nueva de la fila queda en la misma.",
+          ayuda: "Elegila de la lista. La imagen de la fila queda en la misma.",
         },
         { titulo: COLUMNAS.centroTipo, ancho: 14, lista: rango("D", listas.centros.length) },
         { titulo: COLUMNAS.centroNombre, ancho: 24 },
@@ -316,8 +325,8 @@ export class PlanillaService {
           ancho: 22,
           ayuda:
             "Si la imagen ya está en el sistema y no la tiene nadie: su Código, " +
-            "como «CBA JOV 00012». Se le entrega a este Misionero. Si la imagen es " +
-            "nueva, dejá esta vacía y llená las de la imagen nueva.",
+            "como «CBA JOV 00012». Se le entrega al Misionero de la fila. Si la " +
+            "imagen es nueva, dejá esta vacía y llená las de la imagen nueva.",
         },
         {
           titulo: COLUMNAS.modalidad,
@@ -360,11 +369,12 @@ export class PlanillaService {
       nombre: "Cómo llenarla",
       columnas: [{ titulo: "Cómo llenar la planilla", ancho: 110 }],
       filas: [
-        ["Una fila por Misionero nuevo, en la hoja «Misioneros». Nombre, Apellido y Diócesis/Localidad son obligatorios."],
-        ["Si a la persona se le asigna una imagen que ya está en el sistema, escribí su Código. Si la imagen es nueva, llená las columnas «… de la imagen nueva»."],
-        ["Si no se le asigna ninguna, dejá vacías todas las columnas de la imagen."],
+        ["En la hoja «Misioneros», cada fila trae un Misionero nuevo, un Misionero con su imagen, o sólo una imagen. La Diócesis/Localidad es obligatoria siempre."],
+        ["Un Misionero lleva Nombre y Apellido. Si se le asigna una imagen que ya está en el sistema, escribí su Código; si la imagen es nueva, llená las columnas «… de la imagen nueva»."],
+        ["Una imagen sola, que no se le entrega a nadie: dejá vacíos Nombre y Apellido y llená las columnas «… de la imagen nueva»."],
         ["Los matrimonios se cargan como dos filas, una por persona, y se arman después en la plataforma."],
         ["Al subirla, el sistema revisa cada fila y dice qué corregir. Si alguna tiene un error no se carga ninguna: corregí la planilla y volvé a subirla."],
+        ["Lo que ya estaba cargado se saltea, así que volver a subir una planilla no duplica nada."],
         [`Hasta ${MAXIMO_DE_FILAS} filas por planilla. Esta planilla sólo crea registros: no cambia los que ya existen.`],
       ],
     };
@@ -403,7 +413,8 @@ export class PlanillaService {
    * se mostró la revisión: alguien pudo entregar una de esas imágenes en el
    * medio. Primero la Modalidad de cada imagen, con `exigirModalidad`, para que
    * una planilla fuera del rol sea una denegación registrada y no un error de
-   * validación más. Después, si queda un solo error, no se escribe nada.
+   * validación más. Después, si queda un solo error, no se escribe nada. Una
+   * fila ya cargada no escribe nada, así que no se le exige nada (ADR 0021).
    */
   static async importar(
     actor: CurrentUser,
@@ -412,8 +423,9 @@ export class PlanillaService {
     return enNombreDe(actor, async () => {
       const operacion = "PlanillaService.importar";
       const { revision, filas } = await PlanillaService.planificar(actor, archivo);
+      const aCargar = filas.filter((f) => !f.yaCargada);
 
-      for (const f of filas) {
+      for (const f of aCargar) {
         if (f.diocesisLocalidadId) exigirDiocesis(actor, f.diocesisLocalidadId, operacion);
         if (f.modalidad) exigirModalidad(actor, f.modalidad, operacion);
       }
@@ -427,24 +439,26 @@ export class PlanillaService {
       const carga: CargaDePlanilla = { misioneros: [], peregrinas: [], aperturas: [] };
       const ahora = new Date();
 
-      for (const f of filas) {
-        if (!f.misionero) continue; // Inalcanzable con la revisión lista.
-        const misioneroId = crypto.randomUUID();
-        carga.misioneros.push({
-          id: misioneroId,
-          nombre: f.misionero.nombre,
-          apellido: f.misionero.apellido,
-          telefono: f.misionero.telefono ?? null,
-          whatsapp: f.misionero.whatsapp ?? null,
-          email: f.misionero.email ?? null,
-          estado: "activo",
-          diocesisLocalidadId: f.misionero.diocesisLocalidadId,
-          centroTipo: f.misionero.centroTipo ?? null,
-          centroNombre: f.misionero.centroNombre ?? null,
-          fechaConsagracion: f.misionero.fechaConsagracion ?? null,
-          resumenesAnuales: "{}",
-          createdById: actor.id,
-        });
+      for (const f of aCargar) {
+        let misioneroId: string | null = null;
+        if (f.misionero) {
+          misioneroId = crypto.randomUUID();
+          carga.misioneros.push({
+            id: misioneroId,
+            nombre: f.misionero.nombre,
+            apellido: f.misionero.apellido,
+            telefono: f.misionero.telefono ?? null,
+            whatsapp: f.misionero.whatsapp ?? null,
+            email: f.misionero.email ?? null,
+            estado: "activo",
+            diocesisLocalidadId: f.misionero.diocesisLocalidadId,
+            centroTipo: f.misionero.centroTipo ?? null,
+            centroNombre: f.misionero.centroNombre ?? null,
+            fechaConsagracion: f.misionero.fechaConsagracion ?? null,
+            resumenesAnuales: "{}",
+            createdById: actor.id,
+          });
+        }
 
         let peregrinaId: string | null = null;
         if (f.imagen?.tipo === "existente") peregrinaId = f.imagen.peregrinaId;
@@ -469,7 +483,7 @@ export class PlanillaService {
           });
         }
 
-        if (peregrinaId) {
+        if (peregrinaId && misioneroId) {
           carga.aperturas.push({
             peregrinaId,
             tenedor: { tipo: "persona", id: misioneroId },
@@ -517,7 +531,7 @@ export class PlanillaService {
         filas: [],
         errores,
         lista: false,
-        totales: { misioneros: 0, imagenesNuevas: 0, entregas: 0 },
+        totales: { misioneros: 0, imagenesNuevas: 0, entregas: 0, yaCargadas: 0 },
       },
       filas: [],
     });
@@ -539,9 +553,16 @@ export class PlanillaService {
       }
     }
 
-    // ── Contra la base y contra las otras filas ──
-    await PlanillaService.revisarImagenes(actor, filas);
-    await PlanillaService.avisarHomonimos(filas);
+    // ── Contra la base: lo que ya está se saltea ──
+    const base = await leerLoQueYaEsta(filas);
+    for (const f of filas) {
+      if (f.errores.length === 0) clasificar(f, base);
+    }
+
+    // ── Lo que se va a escribir, contra la base y contra las otras filas ──
+    const aCargar = filas.filter((f) => !f.yaCargada);
+    await PlanillaService.revisarImagenes(actor, aCargar, base);
+    avisarRepetidas(aCargar);
 
     const revision: RevisionDTO = {
       filas: filas.map(
@@ -549,6 +570,7 @@ export class PlanillaService {
           numero: f.numero,
           misionero: f.nombreMostrado,
           imagen: f.imagenMostrada,
+          yaCargada: f.yaCargada,
           errores: [...new Set(f.errores)],
           avisos: [...new Set(f.avisos)],
         })
@@ -556,9 +578,10 @@ export class PlanillaService {
       errores: [],
       lista: filas.every((f) => f.errores.length === 0),
       totales: {
-        misioneros: filas.length,
-        imagenesNuevas: filas.filter((f) => f.imagen?.tipo === "nueva").length,
-        entregas: filas.filter((f) => f.imagen !== null).length,
+        misioneros: aCargar.filter((f) => f.misionero !== null).length,
+        imagenesNuevas: aCargar.filter((f) => f.imagen?.tipo === "nueva").length,
+        entregas: aCargar.filter((f) => f.imagen !== null && f.misionero !== null).length,
+        yaCargadas: filas.length - aCargar.length,
       },
     };
 
@@ -566,38 +589,20 @@ export class PlanillaService {
   }
 
   /**
-   * Las imágenes de la planilla, contra la base y entre sí: las guardas de
-   * `AsignacionService.asignar` y de `PeregrinaService.create`, fila por fila.
+   * Las imágenes que la planilla escribe, contra la base y entre sí: las
+   * guardas de `AsignacionService.asignar` y de `PeregrinaService.create`, fila
+   * por fila.
    */
   private static async revisarImagenes(
     actor: CurrentUser,
-    filas: FilaPlaneada[]
+    filas: FilaPlaneada[],
+    base: LoQueYaEsta
   ): Promise<void> {
-    // Los Códigos que la planilla nombra: los de imágenes ya cargadas y los que
-    // escribe a mano para las nuevas. Una sola lectura para todos.
-    const escritos = filas.flatMap((f) =>
-      f.imagen?.tipo === "existente"
-        ? [f.imagen.codigoEscrito]
-        : f.imagen?.tipo === "nueva" && f.imagen.codigo
-          ? [f.imagen.codigo.codigo]
-          : []
-    );
-    const enLaBase = new Map(
-      (await PeregrinaRepository.findByCodigos([...new Set(escritos)])).map(
-        (p): [string, PeregrinaConTerritorio] => [p.peregrina.codigo ?? "", p]
-      )
-    );
-
     // Un Código en dos filas es un error en las dos: no hay forma de saber
     // cuál de las dos personas se la lleva, ni cuál imagen nueva es la real.
     const filasPorCodigo = new Map<string, number[]>();
     for (const f of filas) {
-      const c =
-        f.imagen?.tipo === "existente"
-          ? f.imagen.codigoEscrito
-          : f.imagen?.tipo === "nueva"
-            ? f.imagen.codigo?.codigo
-            : undefined;
+      const c = codigoDeFila(f);
       if (c) filasPorCodigo.set(c, [...(filasPorCodigo.get(c) ?? []), f.numero]);
     }
 
@@ -609,7 +614,7 @@ export class PlanillaService {
       const img = f.imagen;
       if (!img) continue;
 
-      const codigo = img.tipo === "existente" ? img.codigoEscrito : img.codigo?.codigo;
+      const codigo = codigoDeFila(f);
       const repetida = codigo ? filasPorCodigo.get(codigo) ?? [] : [];
       if (codigo && repetida.length > 1) {
         f.errores.push(
@@ -618,7 +623,7 @@ export class PlanillaService {
       }
 
       if (img.tipo === "existente") {
-        const encontrada = enLaBase.get(img.codigoEscrito);
+        const encontrada = base.porCodigo.get(img.codigoEscrito);
         if (!encontrada) {
           f.errores.push(
             `No hay ninguna imagen con el Código ${img.codigoEscrito}. Si es nueva, ` +
@@ -627,18 +632,23 @@ export class PlanillaService {
           continue;
         }
         img.peregrinaId = encontrada.peregrina.id;
-        f.modalidad = encontrada.peregrina.modalidad;
-        if (!cargaLaModalidad(actor.role, encontrada.peregrina.modalidad)) {
-          f.errores.push(negativaDelRol(encontrada.peregrina.modalidad));
-        }
         if (
           f.diocesisLocalidadId &&
           encontrada.peregrina.diocesisLocalidadId !== f.diocesisLocalidadId
         ) {
           f.errores.push(
-            `La imagen ${img.codigoEscrito} es de ${encontrada.diocesis.nombre}, y se ` +
-              "entrega sólo a alguien de esa misma Diócesis/Localidad."
+            f.misionero
+              ? `La imagen ${img.codigoEscrito} es de ${encontrada.diocesis.nombre}, y se ` +
+                  "entrega sólo a alguien de esa misma Diócesis/Localidad."
+              : `La imagen ${img.codigoEscrito} es de ${encontrada.diocesis.nombre}, ` +
+                  "no de la Diócesis/Localidad de la fila."
           );
+        }
+        // Sin Misionero no hay entrega: la fila nombra una imagen que ya está.
+        if (!f.misionero) continue;
+        f.modalidad = encontrada.peregrina.modalidad;
+        if (!cargaLaModalidad(actor.role, encontrada.peregrina.modalidad)) {
+          f.errores.push(negativaDelRol(encontrada.peregrina.modalidad));
         }
         if (encontrada.tenedorActual) {
           f.errores.push(
@@ -654,10 +664,23 @@ export class PlanillaService {
       if (!cargaLaModalidad(actor.role, img.datos.modalidad)) {
         f.errores.push(negativaDelRol(img.datos.modalidad));
       }
-      if (img.codigo && enLaBase.has(img.codigo.codigo)) {
+      if (img.codigo && base.porCodigo.has(img.codigo.codigo)) {
         f.errores.push(
           `Ya hay una imagen con el Código ${img.codigo.codigo}. Revisá el número, ` +
             "o si es esa imagen, escribí su Código en la columna de imágenes ya cargadas."
+        );
+      }
+      const numeracion = img.datos.numeracionAnterior;
+      const conLaMisma =
+        !img.codigo && numeracion !== undefined
+          ? base.porNumeracion.get(claveDeNumeracion(img.datos.diocesisLocalidadId, numeracion))
+          : undefined;
+      if (conLaMisma?.[0]) {
+        const quien = conLaMisma[0].tenedorActual;
+        f.errores.push(
+          `Ya hay una imagen «${numeracion}» en esta Diócesis/Localidad` +
+            (quien ? `, y la tiene ${nombreDeTenedor(quien)}. ` : ". ") +
+            "Si es esa, sacá la fila; si es otra, escribile un número."
         );
       }
     }
@@ -704,48 +727,154 @@ export class PlanillaService {
       }
     }
   }
+}
 
-  /**
-   * Un aviso, no un error, cuando el Misionero parece estar ya cargado o está
-   * dos veces en la planilla: puede ser otra persona con el mismo nombre, y eso
-   * lo sabe quien carga.
-   */
-  private static async avisarHomonimos(filas: FilaPlaneada[]): Promise<void> {
-    const clave = (nombre: string, apellido: string, diocesisId: string) =>
-      `${diocesisId}:${normalizarNombre(nombre).replace(/\s+/g, " ")}:${normalizarNombre(apellido).replace(/\s+/g, " ")}`;
+// ── Lo que ya está cargado — ADR 0021 ─────────────────────────────────────────
 
-    const conPersona = filas.filter(
-      (f): f is FilaPlaneada & { misionero: CreateMisioneroInput } => f.misionero !== null
+/** Lo que la base ya tiene de lo que la planilla nombra, leído una vez. */
+interface LoQueYaEsta {
+  porCodigo: Map<string, PeregrinaConTerritorio>;
+  /** Por `claveDeNumeracion`: no es única entre Diócesis (ADR 0012). */
+  porNumeracion: Map<string, PeregrinaConTerritorio[]>;
+  /** Los Misioneros vigentes con el nombre de una fila, por `claveDePersona`. */
+  homonimos: Map<string, string[]>;
+  /** Las imágenes que tiene alguno de esos Misioneros. */
+  aCargoDeHomonimos: PeregrinaConTerritorio[];
+}
+
+function claveDePersona(m: { nombre: string; apellido: string; diocesisLocalidadId: string }): string {
+  const n = (t: string) => normalizarNombre(t).replace(/\s+/g, " ");
+  return `${m.diocesisLocalidadId}:${n(m.nombre)}:${n(m.apellido)}`;
+}
+
+function claveDeNumeracion(diocesisLocalidadId: string, numeracion: string): string {
+  return `${diocesisLocalidadId}:${numeracion}`;
+}
+
+/** El Código que la fila nombra o escribe a mano, antes de numerar las demás. */
+function codigoDeFila(f: FilaPlaneada): string | undefined {
+  if (f.imagen?.tipo === "existente") return f.imagen.codigoEscrito;
+  if (f.imagen?.tipo === "nueva") return f.imagen.codigo?.codigo;
+  return undefined;
+}
+
+async function leerLoQueYaEsta(filas: FilaPlaneada[]): Promise<LoQueYaEsta> {
+  const codigos = filas.flatMap((f) => codigoDeFila(f) ?? []);
+  const numeraciones = filas.flatMap((f) =>
+    f.imagen?.tipo === "nueva" && !f.imagen.codigo
+      ? (f.imagen.datos.numeracionAnterior ?? [])
+      : []
+  );
+
+  const porNumeracion = new Map<string, PeregrinaConTerritorio[]>();
+  for (const p of await PeregrinaRepository.findByNumeracionesAnteriores([...new Set(numeraciones)])) {
+    const clave = claveDeNumeracion(p.peregrina.diocesisLocalidadId, p.peregrina.numeracionAnterior ?? "");
+    porNumeracion.set(clave, [...(porNumeracion.get(clave) ?? []), p]);
+  }
+
+  const homonimos = new Map<string, string[]>();
+  const conPersona = filas.flatMap((f) => f.misionero ?? []);
+  for (const id of new Set(conPersona.map((m) => m.diocesisLocalidadId))) {
+    for (const m of await MisioneroRepository.findByDiocesisLocalidad(id)) {
+      const clave = claveDePersona(m.misionero);
+      homonimos.set(clave, [...(homonimos.get(clave) ?? []), m.misionero.id]);
+    }
+  }
+  const buscados = conPersona.flatMap((m) => homonimos.get(claveDePersona(m)) ?? []);
+
+  return {
+    porCodigo: new Map(
+      (await PeregrinaRepository.findByCodigos([...new Set(codigos)])).map(
+        (p): [string, PeregrinaConTerritorio] => [p.peregrina.codigo ?? "", p]
+      )
+    ),
+    porNumeracion,
+    homonimos,
+    aCargoDeHomonimos: await PeregrinaRepository.findACargoDe([...new Set(buscados)]),
+  };
+}
+
+/**
+ * Nueva, ya cargada o conflicto — ADR 0021. Ya cargada es que el Misionero
+ * existe con el mismo nombre en la misma Diócesis/Localidad y la imagen de la
+ * fila, si trae una, ya está registrada y la tiene él; o, en una fila de sólo
+ * una imagen, que esa imagen ya está registrada en la Diócesis/Localidad.
+ * Conflicto es un Misionero que ya está con una imagen que no tiene: un error.
+ * Lo que no coincide con nada es nuevo, y `revisarImagenes` lo sigue revisando.
+ */
+function clasificar(f: FilaPlaneada, base: LoQueYaEsta): void {
+  const img = f.imagen;
+  const mismos = f.misionero ? base.homonimos.get(claveDePersona(f.misionero)) ?? [] : [];
+  const lasTiene = (p: PeregrinaConTerritorio) =>
+    p.personasActuales.some((persona) => mismos.includes(persona.id));
+
+  let registrada: PeregrinaConTerritorio | undefined;
+  if (img?.tipo === "existente") registrada = base.porCodigo.get(img.codigoEscrito);
+  else if (img?.codigo) registrada = base.porCodigo.get(img.codigo.codigo);
+  else if (img?.datos.numeracionAnterior !== undefined) {
+    const candidatas =
+      base.porNumeracion.get(
+        claveDeNumeracion(img.datos.diocesisLocalidadId, img.datos.numeracionAnterior)
+      ) ?? [];
+    registrada = candidatas.find(lasTiene) ?? candidatas[0];
+  } else if (img) {
+    // Sin número ni numeración no hay qué buscar: sólo se reconoce como la que
+    // ese mismo Misionero ya tiene, de la misma Modalidad y el mismo Tipo.
+    registrada = base.aCargoDeHomonimos.find(
+      (p) =>
+        lasTiene(p) &&
+        p.peregrina.modalidad === img.datos.modalidad &&
+        p.peregrina.tipo === img.datos.tipo
     );
-    const diocesis = [...new Set(conPersona.map((f) => f.misionero.diocesisLocalidadId))];
+  }
 
-    const yaCargados = new Set<string>();
-    for (const id of diocesis) {
-      for (const m of await MisioneroRepository.findByDiocesisLocalidad(id)) {
-        yaCargados.add(clave(m.misionero.nombre, m.misionero.apellido, id));
-      }
+  const yaCargada = () => {
+    f.yaCargada = true;
+    if (registrada) f.imagenMostrada = identificacionDe(registrada.peregrina);
+  };
+
+  if (!f.misionero) {
+    if (registrada?.peregrina.diocesisLocalidadId === f.diocesisLocalidadId) yaCargada();
+    else if (img?.tipo === "nueva" && img.automatico) {
+      f.avisos.push(
+        "La imagen no tiene número ni numeración anterior: si volvés a subir " +
+          "esta fila, se registra otra imagen."
+      );
     }
+    return;
+  }
 
-    const enLaPlanilla = new Map<string, number[]>();
-    for (const f of conPersona) {
-      const k = clave(f.misionero.nombre, f.misionero.apellido, f.misionero.diocesisLocalidadId);
-      enLaPlanilla.set(k, [...(enLaPlanilla.get(k) ?? []), f.numero]);
-    }
+  if (mismos.length === 0) return;
+  if (!img || (registrada && lasTiene(registrada))) {
+    yaCargada();
+    return;
+  }
+  if (img.tipo === "nueva" && img.automatico) {
+    f.avisos.push(
+      "Ya hay un Misionero con este nombre en esta Diócesis/Localidad. Si es " +
+        "la misma persona, sacala de la planilla."
+    );
+    return;
+  }
+  f.errores.push(
+    "Ya hay un Misionero con este nombre en esta Diócesis/Localidad, y la imagen " +
+      "de la fila no la tiene él. Si es la misma persona, hacé la entrega en la " +
+      "plataforma y sacá la fila."
+  );
+}
 
-    for (const f of conPersona) {
-      const k = clave(f.misionero.nombre, f.misionero.apellido, f.misionero.diocesisLocalidadId);
-      if (yaCargados.has(k)) {
-        f.avisos.push(
-          "Ya hay un Misionero con este nombre en esta Diócesis/Localidad. Si es " +
-            "la misma persona, sacala de la planilla."
-        );
-      }
-      const iguales = enLaPlanilla.get(k) ?? [];
-      if (iguales.length > 1) {
-        f.avisos.push(
-          `La misma persona está en más de una fila (${iguales.join(", ")}).`
-        );
-      }
+/** Un aviso, no un error: puede ser otra persona con el mismo nombre. */
+function avisarRepetidas(filas: FilaPlaneada[]): void {
+  const enLaPlanilla = new Map<string, number[]>();
+  for (const f of filas) {
+    if (!f.misionero) continue;
+    const k = claveDePersona(f.misionero);
+    enLaPlanilla.set(k, [...(enLaPlanilla.get(k) ?? []), f.numero]);
+  }
+  for (const f of filas) {
+    const iguales = f.misionero ? enLaPlanilla.get(claveDePersona(f.misionero)) ?? [] : [];
+    if (iguales.length > 1) {
+      f.avisos.push(`La misma persona está en más de una fila (${iguales.join(", ")}).`);
     }
   }
 }
@@ -771,15 +900,17 @@ type ImagenPlaneada =
 
 interface FilaPlaneada {
   numero: number;
-  nombreMostrado: string;
+  /** Null cuando la fila trae sólo una imagen. */
+  nombreMostrado: string | null;
   imagenMostrada: string | null;
-  /** Null cuando la fila no pasó el esquema del alta: tiene errores. */
+  /** Null cuando la fila no trae persona, o no pasó el esquema del alta. */
   misionero: CreateMisioneroInput | null;
   imagen: ImagenPlaneada | null;
   /** La Modalidad de la imagen, cuando se sabe — la que `exigirModalidad` mira. */
   modalidad: Modalidad | null;
   /** La Diócesis/Localidad de la fila, cuando se encontró — la que `exigirDiocesis` mira. */
   diocesisLocalidadId: string | null;
+  yaCargada: boolean;
   errores: string[];
   avisos: string[];
 }
@@ -831,7 +962,8 @@ function leerFila(fila: FilaLeida, territorios: Resolutor): FilaPlaneada {
     );
   }
 
-  // ── La persona, con el esquema del alta ──
+  // ── La persona, con el esquema del alta, si la fila trae una ──
+  const traePersona = COLUMNAS_DE_PERSONA.some((c) => celda(c) !== undefined);
   const persona = createMisioneroSchema.safeParse({
     nombre: texto("nombre") ?? "",
     apellido: texto("apellido") ?? "",
@@ -844,14 +976,15 @@ function leerFila(fila: FilaLeida, territorios: Resolutor): FilaPlaneada {
     centroNombre: texto("centroNombre") ?? null,
     fechaConsagracion: fecha("fechaConsagracion"),
   });
-  if (!persona.success) {
+  if (traePersona && !persona.success) {
     errores.push(...persona.error.issues.map((i) => i.message));
   }
 
   const nombre = texto("nombre");
   const apellido = texto("apellido");
-  const nombreMostrado =
-    nombre && apellido
+  const nombreMostrado = !traePersona
+    ? null
+    : nombre && apellido
       ? nombreEnLista({ nombre, apellido })
       : (apellido ?? nombre ?? "(sin nombre)");
 
@@ -870,7 +1003,7 @@ function leerFila(fila: FilaLeida, territorios: Resolutor): FilaPlaneada {
   } else if (codigoEscrito) {
     const codigo = normalizarCodigo(codigoEscrito);
     imagen = { tipo: "existente", codigoEscrito: codigo, peregrinaId: "" };
-    imagenMostrada = `${codigo} (ya cargada)`;
+    imagenMostrada = `${codigo} (ya registrada)`;
   } else if (traeNueva) {
     const textoDeModalidad = texto("modalidad");
     const modalidad = textoDeModalidad ? modalidadDe(textoDeModalidad) : null;
@@ -937,14 +1070,22 @@ function leerFila(fila: FilaLeida, territorios: Resolutor): FilaPlaneada {
     }
   }
 
+  if (!traePersona && !codigoEscrito && !traeNueva) {
+    errores.push(
+      "La fila no trae ni un Misionero ni una imagen. Escribí el nombre y el " +
+        "apellido, o los datos de una imagen."
+    );
+  }
+
   return {
     numero: fila.numero,
     nombreMostrado,
     imagenMostrada,
-    misionero: persona.success ? persona.data : null,
+    misionero: traePersona && persona.success ? persona.data : null,
     imagen,
     modalidad: imagen?.tipo === "nueva" ? imagen.datos.modalidad : null,
     diocesisLocalidadId: lugar?.id ?? null,
+    yaCargada: false,
     errores,
     avisos,
   };

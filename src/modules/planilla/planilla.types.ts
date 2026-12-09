@@ -5,8 +5,9 @@ import { filtrosDeMisioneroSchema } from "@/modules/misionero/misionero.types";
  * Planillas de Excel — ADR 0017.
  *
  * Exportar es una lectura con los filtros de la pantalla. Importar crea
- * Misioneros, cada uno con una imagen opcional que se le entrega, y es todo o
- * nada: se revisa, y sólo una planilla sin errores se carga, en una transacción.
+ * Misioneros, cada uno con una imagen opcional que se le entrega, e imágenes
+ * solas (ADR 0021), y es todo o nada: se revisa, y sólo una planilla sin
+ * errores se carga, en una transacción. Lo que ya está cargado se saltea.
  */
 
 /** Más que esto no es una carga a mano: es una migración, y se hace de otra forma. */
@@ -51,6 +52,18 @@ export const COLUMNAS_OBLIGATORIAS: readonly ColumnaDeImportacion[] = [
   "diocesis",
 ];
 
+/** Las columnas que, con algo escrito, dicen que la fila trae un Misionero. */
+export const COLUMNAS_DE_PERSONA: readonly ColumnaDeImportacion[] = [
+  "nombre",
+  "apellido",
+  "telefono",
+  "whatsapp",
+  "email",
+  "centroTipo",
+  "centroNombre",
+  "fechaConsagracion",
+];
+
 /** Las columnas que, con algo escrito, dicen que la fila trae una imagen nueva. */
 export const COLUMNAS_DE_IMAGEN_NUEVA: readonly ColumnaDeImportacion[] = [
   "modalidad",
@@ -62,33 +75,28 @@ export const COLUMNAS_DE_IMAGEN_NUEVA: readonly ColumnaDeImportacion[] = [
 
 // ── Lo que vuelve a la pantalla ───────────────────────────────────────────────
 
-/** Lo que toda fila revisada dice, sea lo que sea que carga. */
-export interface FilaConProblemasDTO {
+/** Una fila de la planilla, como la revisión la entendió. */
+export interface FilaRevisadaDTO {
   /** El número de fila en Excel, para que se encuentre a la primera. */
   numero: number;
+  /** «Gómez, Ana», o null cuando la fila trae sólo una imagen. */
+  misionero: string | null;
+  /** Qué imagen trae, si alguna — su Identificación y de dónde sale. */
+  imagen: string | null;
+  /** Todo lo que trae ya está en la base: se saltea sin escribir nada (ADR 0021). */
+  yaCargada: boolean;
   /** Frenan la carga entera. */
   errores: string[];
   /** No la frenan: algo que quien carga sabe y el sistema no. */
   avisos: string[];
 }
 
-export interface RevisionDe<F extends FilaConProblemasDTO> {
-  filas: F[];
+export interface RevisionDTO {
+  filas: FilaRevisadaDTO[];
   /** Lo que está mal en la planilla y no en una fila: columnas, tamaño. */
   errores: string[];
   /** Ningún error, ni general ni de fila: se puede cargar. */
   lista: boolean;
-}
-
-/** Una fila de la planilla de Misioneros, como la revisión la entendió. */
-export interface FilaRevisadaDTO extends FilaConProblemasDTO {
-  /** «Gómez, Ana», o lo que se pueda decir de una fila sin nombre. */
-  misionero: string;
-  /** Qué imagen se le entrega, si alguna — su Identificación y de dónde sale. */
-  imagen: string | null;
-}
-
-export interface RevisionDTO extends RevisionDe<FilaRevisadaDTO> {
   totales: TotalesDeCargaDTO;
 }
 
@@ -96,6 +104,7 @@ export interface TotalesDeCargaDTO {
   misioneros: number;
   imagenesNuevas: number;
   entregas: number;
+  yaCargadas: number;
 }
 
 // ── Filtros de las descargas ──────────────────────────────────────────────────

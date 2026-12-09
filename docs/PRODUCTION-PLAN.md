@@ -31,7 +31,7 @@ The decision was to adopt the baseline and port the prototype's UI onto it.
 | Styling | Tailwind only, own primitives. Native `<dialog>`; own dropdown and picker (ADR 0015) |
 | Client data | Server components and server actions. TanStack Query when a screen needs client fetching — nothing does yet, so it is not installed |
 | Validation | Zod as source of truth, parsed at the router boundary |
-| Data entry | By hand, or a planilla of new Misioneros with their images — all or nothing (ADR 0017) |
+| Data entry | By hand, or a planilla of new Misioneros and images — all or nothing, skipping what is already loaded (ADR 0017, 0021) |
 | Tests | Two Vitest projects. `node`: the services against real Postgres, **one seam**, Actor fabricated per test. `navegador`: accessibility in Chromium via Playwright with axe-core — ADR 0006 |
 | Tablero | Aggregates in Postgres, scoped by Actor. One filter schema, and it lives in the query string — ADR 0007 |
 | Indexes | Added only when a query plan names them. `tablero.planes.test.ts` measures; three of five candidates were deleted — ADR 0007 |
@@ -84,7 +84,7 @@ Decididos el 2026-12-09, en cuatro ADR. En este orden, una rama cada uno:
 | A | **Hecho.** Código de cinco cifras: migración que reescribe los existentes, `componerCodigo`, tope 99999, búsqueda y planilla tolerantes a cuatro cifras | 0019 | — | chico |
 | B | **Hecho.** Registro de cambios: tabla `cambio`, triggers, `set_config` del Usuario en cada escritura, test de que ninguna queda sin Usuario, pantalla para admin | 0020 | — | medio |
 | C | **Hecho.** Una cuenta por Diócesis/Localidad: territorio en `users` e `invitacion` con `check`, alcance de lectura (de `ea4a303`), regla de territorio en escrituras y entregas, listas y Tablero acotados con planes medidos, baja de los Buzones compartidos, CONTEXT.md y CLAUDE.md al día | 0018 | B conviene antes, para que el cambio de cuentas quede registrado | grande |
-| D | Planilla por Diócesis/Localidad: filas de sólo imagen, nueva / ya cargada / conflicto, plantilla protegida | 0021 | C, A | medio |
+| D | **Hecho.** Planilla por Diócesis/Localidad: filas de sólo imagen, nueva / ya cargada / conflicto, plantilla protegida | 0021 | C, A | medio |
 
 Antes de C: la lista de los ~53 Gmail con su Diócesis/Localidad, y confirmar cuántos días de recuperación da el plan de Neon.
 
