@@ -74,7 +74,7 @@ describe("revisar", () => {
       responsable,
       await planilla([
         persona("Sola"),
-        persona("Con Una Vieja", { codigo: "cba fam 7" }),
+        persona("Con Una Vieja", { codigo: "cba fam 0007" }),
         persona("Con Una Nueva", { modalidad: "JOV — Jóvenes" }),
       ])
     );
@@ -86,7 +86,7 @@ describe("revisar", () => {
     expect(revision.filas.map((f) => f.imagen)).toEqual([
       null,
       `${libre.codigo} (ya cargada)`,
-      "CBA JOV 0001 (nueva)",
+      "CBA JOV 00001 (nueva)",
     ]);
     expect(revision.filas[0]?.numero).toBe(2);
 
@@ -179,7 +179,7 @@ describe("revisar", () => {
     const revision = await PlanillaService.revisar(
       responsable,
       await planilla([
-        persona("Uno", { codigo: "CBA FAM 0099" }),
+        persona("Uno", { codigo: "CBA FAM 00099" }),
         persona("Dos", { codigo: existente.codigo ?? "" }),
         persona("Tres", { codigo: existente.codigo ?? "" }),
         persona("Cuatro", { modalidad: "FAM", numero: 3 }),
@@ -187,19 +187,19 @@ describe("revisar", () => {
     );
 
     const [uno, dos, tres, cuatro] = revision.filas;
-    expect(uno?.errores.join(" ")).toMatch(/No hay ninguna imagen con el Código CBA FAM 0099/);
+    expect(uno?.errores.join(" ")).toMatch(/No hay ninguna imagen con el Código CBA FAM 00099/);
     // La cuarta escribe a mano el mismo Código que la segunda y la tercera
     // nombran: tres filas que dicen lo mismo, y ninguna sabe cuál es la real.
     expect(dos?.errores.join(" ")).toMatch(/más de una fila \(3, 4, 5\)/);
     expect(tres?.errores.join(" ")).toMatch(/más de una fila \(3, 4, 5\)/);
     expect(cuatro?.errores.join(" ")).toMatch(/más de una fila \(3, 4, 5\)/);
-    expect(cuatro?.errores.join(" ")).toMatch(/Ya hay una imagen con el Código CBA FAM 0003/);
+    expect(cuatro?.errores.join(" ")).toMatch(/Ya hay una imagen con el Código CBA FAM 00003/);
   });
 
   it("no se puede escribir un Código y los datos de una nueva en la misma fila", async () => {
     const revision = await PlanillaService.revisar(
       responsable,
-      await planilla([persona("Gómez", { codigo: "CBA FAM 0001", modalidad: "FAM" })])
+      await planilla([persona("Gómez", { codigo: "CBA FAM 00001", modalidad: "FAM" })])
     );
 
     expect(revision.filas[0]?.errores.join(" ")).toMatch(/no los dos/);
@@ -225,11 +225,11 @@ describe("revisar", () => {
     );
 
     expect(revision.filas.map((f) => f.imagen)).toEqual([
-      "CBA JOV 0002 (nueva)",
-      "CBA JOV 0003 (nueva)",
-      "CBA JOV 0004 (nueva)",
+      "CBA JOV 00002 (nueva)",
+      "CBA JOV 00003 (nueva)",
+      "CBA JOV 00004 (nueva)",
       "Peregrina 7 (nueva, sin Código)",
-      "NEU JOV 0001 (nueva)",
+      "NEU JOV 00001 (nueva)",
     ]);
   });
 
@@ -311,7 +311,7 @@ describe("importar", () => {
     const nueva = (
       await PeregrinaService.listPagina(responsable, { modalidad: "MAT" })
     ).filas[0];
-    expect(nueva?.codigo).toBe("CBA MAT 0001");
+    expect(nueva?.codigo).toBe("CBA MAT 00001");
     expect(nueva?.tipo).toBe("auxiliar");
     expect(nueva?.fechaConsagracion).toBe("2020-02-02");
     expect(nueva?.diocesisLocalidad.id).toBe(territorio.villaMaria.id);
@@ -401,7 +401,7 @@ describe("exportar", () => {
 
     expect(hoja?.rowCount).toBe(2);
     const fila = hoja?.getRow(2);
-    expect(fila?.getCell(1).value).toBe("CBA JOV 0001");
+    expect(fila?.getCell(1).value).toBe("CBA JOV 00001");
     expect(fila?.getCell(8).value).toBe("Nadie");
     expect(fila?.getCell(15).value).toEqual(new Date(Date.UTC(1998, 7, 15)));
   });
@@ -436,6 +436,6 @@ describe("exportar", () => {
 
     expect(hoja?.rowCount).toBe(2);
     expect(hoja?.getRow(2).getCell(1).value).toBe("Ibáñez");
-    expect(hoja?.getRow(2).getCell(13).value).toBe("CBA JOV 0001");
+    expect(hoja?.getRow(2).getCell(13).value).toBe("CBA JOV 00001");
   });
 });

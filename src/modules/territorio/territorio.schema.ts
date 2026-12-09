@@ -34,7 +34,7 @@ export const REGIONES: readonly Region[] = regionEnum.enumValues;
 // An Argentine province. It has no Región: see the Diócesis/Localidad table.
 //
 // `abreviatura` is the three-letter form that goes into a Peregrina's Código
-// ("CBA JOV 0001"). It used to be a hardcoded map in peregrina.service; it lives
+// ("CBA JOV 00001"). It used to be a hardcoded map in peregrina.service; it lives
 // here now so an Asesor Nacional can add a Provincia without a deployment.
 // It is unique across the country because Códigos are globally unique — two
 // Provincias sharing an abbreviation would generate colliding Códigos.

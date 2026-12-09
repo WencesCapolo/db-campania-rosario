@@ -23,7 +23,7 @@ import type {
   PeregrinaEstado,
   Modalidad,
 } from "./peregrina.schema";
-import type { FiltrosDeInventario } from "./peregrina.types";
+import { normalizarCodigo, type FiltrosDeInventario } from "./peregrina.types";
 import {
   diocesisLocalidad,
   provincia,
@@ -207,14 +207,14 @@ function condicionDeFiltros(filtros: FiltrosDeInventario): (SQL | undefined)[] {
  *
  * Las dos columnas y no `IDENTIFICACION`: una imagen vieja que ya recibió su
  * Código se sigue encontrando por lo que dice la lista en papel de alguien.
- * `ilike`, not `like`: somebody typing "cba jov" means "CBA JOV".
+ * `ilike`, not `like`: somebody typing "cba jov" means "CBA JOV". The Código
+ * side is normalised, so «CBA JOV 0012» as painted finds «CBA JOV 00012».
  */
 function condicionDeIdentificacion(termino: string | undefined): SQL | undefined {
   if (!termino) return undefined;
-  const patron = `%${termino.replace(/\s+/g, " ")}%`;
   return or(
-    ilike(peregrina.codigo, patron),
-    ilike(peregrina.numeracionAnterior, patron),
+    ilike(peregrina.codigo, `%${normalizarCodigo(termino)}%`),
+    ilike(peregrina.numeracionAnterior, `%${termino.replace(/\s+/g, " ")}%`),
   );
 }
 

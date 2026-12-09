@@ -532,7 +532,7 @@ export default async function MisioneroPage({
  * saber que esa persona no está libre.
  *
  * El Código es un link a la imagen, en mono: es la cadena que se compara contra lo
- * que está escrito en la Peregrina, y `whitespace-nowrap` para que «CBA JOV 0001»
+ * que está escrito en la Peregrina, y `whitespace-nowrap` para que «CBA JOV 00001»
  * no se corte en tres renglones.
  */
 function Tenencia({ tenencia }: { tenencia?: TenenciaDeTenedorDTO }) {

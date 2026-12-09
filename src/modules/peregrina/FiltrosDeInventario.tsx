@@ -231,7 +231,7 @@ export default function FiltrosDeInventario({
           <div className="md:flex-1">
             <CampoDeBusqueda
               etiqueta="Código o numeración anterior"
-              placeholder="CBA JOV 0001"
+              placeholder="CBA JOV 00001"
               {...porCodigo}
             />
           </div>
@@ -323,7 +323,7 @@ export default function FiltrosDeInventario({
           <CampoDeBusqueda
             etiqueta="Buscar por Código"
             ayuda="O por la numeración anterior, si la imagen tiene una."
-            placeholder="CBA JOV 0001"
+            placeholder="CBA JOV 00001"
             {...porCodigo}
           />
           <CampoDeBusqueda

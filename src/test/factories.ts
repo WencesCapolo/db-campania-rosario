@@ -10,7 +10,7 @@ import {
 import type { Region } from "@/modules/territorio/territorio.schema";
 import { peregrina } from "@/modules/peregrina/peregrina.schema";
 import type { Modalidad, PeregrinaTipo } from "@/modules/peregrina/peregrina.schema";
-import { identificacionDe } from "@/modules/peregrina/peregrina.types";
+import { componerCodigo, identificacionDe } from "@/modules/peregrina/peregrina.types";
 import { misionero } from "@/modules/misionero/misionero.schema";
 import type { CurrentUser } from "@/modules/user/user.types";
 import { asegurarActorDeSistema } from "@/lib/authorization/actor-de-sistema";
@@ -210,7 +210,7 @@ export async function crearPeregrinaDirecta(opts: {
   const n = siguiente();
   const codigo = opts.numeracionAnterior
     ? null
-    : `TST ${opts.modalidad ?? "JOV"} ${String(n).padStart(4, "0")}`;
+    : componerCodigo("TST", opts.modalidad ?? "JOV", n);
   const [row] = await db
     .insert(peregrina)
     .values({

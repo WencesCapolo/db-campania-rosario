@@ -49,7 +49,7 @@ describe("generación del Código", () => {
     });
 
     // "CBA" lives on the Provincia record for Córdoba.
-    expect(creada.codigo).toBe("CBA JOV 0001");
+    expect(creada.codigo).toBe("CBA JOV 00001");
   });
 
   it("sigue la secuencia por par Provincia + Modalidad", async () => {
@@ -69,10 +69,10 @@ describe("generación del Código", () => {
     // Both Diócesis are in Córdoba, so they share one sequence — the número
     // runs per Provincia, not per Diócesis.
     expect(codigos).toEqual([
-      "CBA JOV 0001",
-      "CBA JOV 0002",
-      "CBA JOV 0003",
-      "CBA JOV 0004",
+      "CBA JOV 00001",
+      "CBA JOV 00002",
+      "CBA JOV 00003",
+      "CBA JOV 00004",
     ]);
   });
 
@@ -88,8 +88,8 @@ describe("generación del Código", () => {
       diocesisLocalidadId: territorio.villaMaria.id,
     });
 
-    expect(jov.codigo).toBe("CBA JOV 0001");
-    expect(fam.codigo).toBe("CBA FAM 0001");
+    expect(jov.codigo).toBe("CBA JOV 00001");
+    expect(fam.codigo).toBe("CBA FAM 00001");
   });
 
   it("cuenta por separado cada Provincia", async () => {
@@ -104,8 +104,8 @@ describe("generación del Código", () => {
       diocesisLocalidadId: territorio.zapala.id,
     });
 
-    expect(cba.codigo).toBe("CBA JOV 0001");
-    expect(neu.codigo).toBe("NEU JOV 0001");
+    expect(cba.codigo).toBe("CBA JOV 00001");
+    expect(neu.codigo).toBe("NEU JOV 00001");
   });
 
   it("no regenera el Código cuando cambia el territorio", async () => {
@@ -120,7 +120,7 @@ describe("generación del Código", () => {
     });
 
     // The Código is written on the image. Moving the image does not repaint it.
-    expect(movida.codigo).toBe("CBA JOV 0001");
+    expect(movida.codigo).toBe("CBA JOV 00001");
     expect(movida.region).toBe("R. PAT");
   });
 
@@ -139,13 +139,13 @@ describe("generación del Código", () => {
       diocesisLocalidadId: territorio.zapala.id,
     });
 
-    // "CBA JOV 0002" is still written on the image now in Neuquén.
+    // "CBA JOV 00002" is still written on the image now in Neuquén.
     const tercera = await PeregrinaService.create(actor, {
       tipo: "peregrina",
       modalidad: "JOV",
       diocesisLocalidadId: territorio.villaMaria.id,
     });
-    expect(tercera.codigo).toBe("CBA JOV 0003");
+    expect(tercera.codigo).toBe("CBA JOV 00003");
   });
 
   it("un renombre de Provincia no toca los Códigos existentes", async () => {
@@ -162,7 +162,7 @@ describe("generación del Código", () => {
 
     const releida = await PeregrinaService.getById(actor, creada.id);
 
-    expect(releida.codigo).toBe("CBA JOV 0001");
+    expect(releida.codigo).toBe("CBA JOV 00001");
     expect(releida.provincia).toBe("Córdoba Capital");
   });
 });
@@ -254,7 +254,7 @@ describe("la Numeración anterior — ADR 0012", () => {
       diocesisLocalidadId: territorio.villaMaria.id,
     });
 
-    expect(nueva.codigo).toBe("CBA JOV 0001");
+    expect(nueva.codigo).toBe("CBA JOV 00001");
   });
 
   it("se puede repetir: dos imágenes con la misma numeración anterior", async () => {
@@ -274,8 +274,8 @@ describe("la Numeración anterior — ADR 0012", () => {
 
     const conCodigo = await PeregrinaService.generarCodigo(actor, vieja.id);
 
-    expect(conCodigo.codigo).toBe("CBA JOV 0002");
-    expect(conCodigo.identificacion).toBe("CBA JOV 0002");
+    expect(conCodigo.codigo).toBe("CBA JOV 00002");
+    expect(conCodigo.identificacion).toBe("CBA JOV 00002");
     expect(conCodigo.numeracionAnterior).toBe("7");
   });
 
@@ -288,7 +288,7 @@ describe("la Numeración anterior — ADR 0012", () => {
 
     const conCodigo = await PeregrinaService.generarCodigo(actor, vieja.id);
 
-    expect(conCodigo.codigo).toBe("NEU FAM 0001");
+    expect(conCodigo.codigo).toBe("NEU FAM 00001");
   });
 
   it("no se regenera: una imagen con Código no recibe otro", async () => {
@@ -297,7 +297,7 @@ describe("la Numeración anterior — ADR 0012", () => {
 
     await expect(
       PeregrinaService.generarCodigo(actor, vieja.id)
-    ).rejects.toThrow(/ya tiene el Código CBA JOV 0001/);
+    ).rejects.toThrow(/ya tiene el Código CBA JOV 00001/);
   });
 
   it("se la sigue encontrando por la numeración anterior después de tener Código", async () => {
@@ -325,7 +325,7 @@ describe("la Numeración anterior — ADR 0012", () => {
 
     const lista = await PeregrinaService.listFiltradas(actor, {});
 
-    // "A-1" antes que "CBA JOV 0001": un solo orden, no las viejas al final.
+    // "A-1" antes que "CBA JOV 00001": un solo orden, no las viejas al final.
     expect(lista.map((p) => p.id)).toEqual([vieja.id, nueva.id]);
   });
 });
@@ -336,7 +336,7 @@ describe("el número del Código, tipeado", () => {
   it("arma el Código con la Provincia, la Modalidad y el número escrito", async () => {
     const creada = await nueva(actor, { numero: 42 });
 
-    expect(creada.codigo).toBe("CBA JOV 0042");
+    expect(creada.codigo).toBe("CBA JOV 00042");
     expect(creada.codigoNum).toBe(42);
   });
 
@@ -344,14 +344,14 @@ describe("el número del Código, tipeado", () => {
     await nueva(actor, { numero: 42 });
     const siete = await nueva(actor, { numero: 7 });
 
-    expect(siete.codigo).toBe("CBA JOV 0007");
+    expect(siete.codigo).toBe("CBA JOV 00007");
   });
 
   it("sin número, se le da el siguiente al más alto", async () => {
     await nueva(actor, { numero: 42 });
     const siguiente = await nueva(actor);
 
-    expect(siguiente.codigo).toBe("CBA JOV 0043");
+    expect(siguiente.codigo).toBe("CBA JOV 00043");
   });
 
   it("rechaza un Código que ya existe, y lo nombra", async () => {
@@ -359,7 +359,7 @@ describe("el número del Código, tipeado", () => {
 
     const intento = nueva(actor, { numero: 42 });
     await expect(intento).rejects.toThrow(ConflictoError);
-    await expect(intento).rejects.toThrow(/CBA JOV 0042/);
+    await expect(intento).rejects.toThrow(/CBA JOV 00042/);
   });
 
   it("el mismo número en otra Modalidad u otra Provincia no es el mismo Código", async () => {
@@ -378,8 +378,8 @@ describe("el número del Código, tipeado", () => {
       numero: 42,
     });
 
-    expect(fam.codigo).toBe("CBA FAM 0042");
-    expect(neu.codigo).toBe("NEU JOV 0042");
+    expect(fam.codigo).toBe("CBA FAM 00042");
+    expect(neu.codigo).toBe("NEU JOV 00042");
   });
 
   it("cuenta las de otra Diócesis de la misma Provincia", async () => {
@@ -404,17 +404,17 @@ describe("el número del Código, tipeado", () => {
 
     const conCodigo = await PeregrinaService.generarCodigo(actor, vieja.id, 77);
 
-    expect(conCodigo.codigo).toBe("CBA JOV 0077");
+    expect(conCodigo.codigo).toBe("CBA JOV 00077");
     expect(conCodigo.numeracionAnterior).toBe("Peregrina 7");
   });
 
-  it("el esquema rechaza un número de cinco cifras, y uno que no es entero", () => {
+  it("el esquema rechaza un número de seis cifras, y uno que no es entero", () => {
     const base = {
       tipo: "peregrina",
       modalidad: "JOV",
       diocesisLocalidadId: "x",
     };
-    expect(createPeregrinaSchema.safeParse({ ...base, numero: 10000 }).success).toBe(false);
+    expect(createPeregrinaSchema.safeParse({ ...base, numero: 100000 }).success).toBe(false);
     expect(createPeregrinaSchema.safeParse({ ...base, numero: 1.5 }).success).toBe(false);
     expect(createPeregrinaSchema.safeParse({ ...base, numero: Number.NaN }).success).toBe(false);
   });
@@ -429,7 +429,7 @@ describe("editar una Peregrina", () => {
       numero: 3,
     });
 
-    expect(editada.codigo).toBe("CBA FAM 0003");
+    expect(editada.codigo).toBe("CBA FAM 00003");
   });
 
   it("sin tocar el número, el Código queda como está escrito", async () => {
@@ -439,7 +439,7 @@ describe("editar una Peregrina", () => {
       modalidad: "FAM",
     });
 
-    expect(editada.codigo).toBe("CBA JOV 0001");
+    expect(editada.codigo).toBe("CBA JOV 00001");
     expect(editada.modalidad).toBe("FAM");
   });
 
@@ -449,7 +449,7 @@ describe("editar una Peregrina", () => {
 
     await expect(
       PeregrinaService.update(actor, otra.id, { numero: 1 })
-    ).rejects.toThrow(/CBA JOV 0001/);
+    ).rejects.toThrow(/CBA JOV 00001/);
   });
 
   it("volver a poner su propio número no es un duplicado", async () => {
@@ -459,7 +459,7 @@ describe("editar una Peregrina", () => {
       numero: 1,
     });
 
-    expect(editada.codigo).toBe("CBA JOV 0001");
+    expect(editada.codigo).toBe("CBA JOV 00001");
   });
 
   it("no la deja sin Código ni numeración anterior", async () => {
@@ -545,7 +545,7 @@ describe("borrar una Peregrina", () => {
     await PeregrinaService.borrar(actor, creada.id);
 
     const otra = await nueva(actor, { numero: 8 });
-    expect(otra.codigo).toBe("CBA JOV 0008");
+    expect(otra.codigo).toBe("CBA JOV 00008");
   });
 });
 
@@ -584,7 +584,7 @@ describe("Extraviada es un Estado", () => {
 
     const intento = nueva(responsable, { numero: 23 });
     await expect(intento).rejects.toThrow(ConflictoError);
-    await expect(intento).rejects.toThrow(/CBA JOV 0023.*buscala por su Código/);
+    await expect(intento).rejects.toThrow(/CBA JOV 00023.*buscala por su Código/);
   });
 });
 

@@ -83,7 +83,7 @@ export default function CrearProvincia() {
 
           <Campo
             etiqueta="Abreviatura"
-            ayuda="Dos a cuatro letras. Va en cada Código de esta Provincia — «CBA» en «CBA JOV 0001» — y no se puede repetir."
+            ayuda="Dos a cuatro letras. Va en cada Código de esta Provincia — «CBA» en «CBA JOV 00001» — y no se puede repetir."
             value={abreviatura}
             maxLength={4}
             // The field's own rules first, then the refusal from the service —

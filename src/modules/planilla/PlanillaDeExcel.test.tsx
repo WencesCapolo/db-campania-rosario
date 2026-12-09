@@ -37,7 +37,7 @@ const conErrores: RevisionDTO = {
   lista: false,
   totales,
   filas: [
-    { numero: 2, misionero: "Gómez, Ana", imagen: "CBA JOV 0001 (nueva)", errores: [], avisos: [] },
+    { numero: 2, misionero: "Gómez, Ana", imagen: "CBA JOV 00001 (nueva)", errores: [], avisos: [] },
     {
       numero: 3,
       misionero: "Pérez, Juan",

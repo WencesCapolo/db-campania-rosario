@@ -12,6 +12,7 @@ import {
   componerCodigo,
   createPeregrinaSchema,
   identificacionDe,
+  normalizarCodigo,
   type CreatePeregrinaInput,
   type FiltrosDeInventario,
 } from "@/modules/peregrina/peregrina.types";
@@ -298,7 +299,7 @@ export class PlanillaService {
           ancho: 22,
           ayuda:
             "Si la imagen ya está en el sistema y no la tiene nadie: su Código, " +
-            "como «CBA JOV 0012». Se le entrega a este Misionero. Si la imagen es " +
+            "como «CBA JOV 00012». Se le entrega a este Misionero. Si la imagen es " +
             "nueva, dejá esta vacía y llená las de la imagen nueva.",
         },
         {
@@ -994,16 +995,6 @@ function diaDeCelda(d: Date): string {
   const mes = String(d.getUTCMonth() + 1).padStart(2, "0");
   const dia = String(d.getUTCDate()).padStart(2, "0");
   return `${d.getUTCFullYear()}-${mes}-${dia}`;
-}
-
-/**
- * «cba jov 12» y «CBA JOV 0012» son el mismo Código. Lo que no tiene esa forma
- * se compara tal como está escrito, en mayúsculas.
- */
-function normalizarCodigo(texto: string): string {
-  const t = texto.trim().toUpperCase().replace(/\s+/g, " ");
-  const m = /^([A-Z]{3}) ?([A-Z]{3}) ?(\d{1,4})$/.exec(t);
-  return m ? `${m[1]} ${m[2]} ${m[3]!.padStart(4, "0")}` : t;
 }
 
 const iguales = (a: string, b: string) => normalizarNombre(a) === normalizarNombre(b);

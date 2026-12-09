@@ -15,7 +15,7 @@ import type { Modalidad } from "@/modules/peregrina/peregrina.schema";
  * inventada — «Prueba», abreviatura `TST` — con tres Diócesis en tres Regiones
  * distintas, así que:
  *
- *  - Los Códigos que se generan son `TST JOV 0001` y compañía. Las secuencias de
+ *  - Los Códigos que se generan son `TST JOV 00001` y compañía. Las secuencias de
  *    las 24 Provincias verdaderas no se mueven, y eso es lo importante: un
  *    número de Código se consume para siempre — `nextCodigoNum` cuenta también
  *    las bajas, a propósito, porque un Código va escrito en una imagen física y

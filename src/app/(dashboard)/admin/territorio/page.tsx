@@ -160,7 +160,7 @@ export default async function TerritorioPage() {
         <div className="space-y-5">
           <p className="text-base leading-relaxed text-tinta-suave">
             Las 24 vienen cargadas. La abreviatura es la que se usa para armar
-            los Códigos — «CBA» en «CBA JOV 0001» — y por eso no se puede
+            los Códigos — «CBA» en «CBA JOV 00001» — y por eso no se puede
             cambiar después de que existan imágenes.
           </p>
 

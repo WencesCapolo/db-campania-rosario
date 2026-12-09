@@ -60,7 +60,7 @@ export const peregrinaTipoEnum = pgEnum("peregrina_tipo", [
  * The Campaña's Modalidades — the apostolate a Peregrina belongs to.
  *
  * These values are not internal identifiers. Each one is the middle segment of
- * every Código that Modalidad ever generates ("CBA JOV 0001"), and a Código is
+ * every Código that Modalidad ever generates ("CBA JOV 00001"), and a Código is
  * physically written on the image, so a value here is a mark on an object in
  * somebody's house. They are three letters for that reason, and changing one
  * desynchronises the system from a shelf full of statues. Do not edit them.
@@ -99,7 +99,7 @@ export const peregrina = pgTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
 
-    // Código compuesto: [Provincia Modalidad AutoIncNum] — e.g. "CBA JOV 0001".
+    // Código compuesto: [Provincia Modalidad AutoIncNum] — e.g. "CBA JOV 00001".
     // Null on an image that only carries its Numeración anterior — ADR 0012.
     // Unique still holds: Postgres never counts two nulls as equal.
     codigo: text("codigo").unique(),

@@ -120,6 +120,13 @@
       "when": 1795632327528,
       "tag": "0016_misionero_whatsapp",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796820661638,
+      "tag": "0017_codigo_de_cinco_cifras",
+      "breakpoints": true
     }
   ]
 }

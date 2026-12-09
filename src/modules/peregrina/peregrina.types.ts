@@ -148,8 +148,11 @@ export function identificacionDe(p: {
   return identificacion;
 }
 
+/** Five since ADR 0019, which rewrote every Código that had four. */
+const CIFRAS_DEL_NUMERO = 5;
+
 /**
- * Composes a Código: `[Provincia Modalidad Número]`, e.g. "CBA JOV 0001".
+ * Composes a Código: `[Provincia Modalidad Número]`, e.g. "CBA JOV 00001".
  *
  * The abbreviation comes from the Provincia reference record, so an Asesor
  * Nacional can add a Provincia without a deployment. Existing Códigos are never
@@ -163,7 +166,18 @@ export function componerCodigo(
   modalidad: Modalidad,
   num: number
 ): string {
-  return `${abreviatura} ${modalidad} ${String(num).padStart(4, "0")}`;
+  return `${abreviatura} ${modalidad} ${String(num).padStart(CIFRAS_DEL_NUMERO, "0")}`;
+}
+
+/**
+ * «cba jov 12», «CBA JOV 0012» — four digits, as painted on images labelled
+ * before ADR 0019 — and «CBA JOV 00012» are the same Código. Anything without
+ * that shape is only trimmed and upper-cased.
+ */
+export function normalizarCodigo(texto: string): string {
+  const t = texto.trim().toUpperCase().replace(/\s+/g, " ");
+  const m = /^([A-Z]{2,4}) ?([A-Z]{3}) ?0*(\d{1,5})$/.exec(t);
+  return m ? `${m[1]} ${m[2]} ${m[3]!.padStart(CIFRAS_DEL_NUMERO, "0")}` : t;
 }
 
 // ── Inputs ────────────────────────────────────────────────────────────────────
@@ -183,7 +197,7 @@ export const numeracionAnteriorSchema = z
 /**
  * The número of a Código, typed by hand — ADR 0013. The Provincia and the
  * Modalidad still come from the image, so only the número is written; it is
- * padded to four digits, which is why it stops at 9999. Nothing checks that it
+ * padded to five digits, which is why it stops at 99999 (ADR 0019). Nothing checks that it
  * follows the previous one: the one rule is that the Código it makes is not
  * already taken, and only the service can know that.
  */
@@ -191,7 +205,7 @@ export const numeroDeCodigoSchema = z
   .number({ message: "El número tiene que ser un número entero." })
   .int("El número tiene que ser un número entero.")
   .min(1, "El número tiene que ser 1 o más.")
-  .max(9999, "El número puede tener hasta cuatro cifras.");
+  .max(99999, "El número puede tener hasta cinco cifras.");
 
 /**
  * The alta. With `numero`, the Código is made from it; without it and without

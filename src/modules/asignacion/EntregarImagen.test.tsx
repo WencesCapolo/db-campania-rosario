@@ -72,14 +72,14 @@ function peregrina(
   };
 }
 
-const SIN_ENTREGAR = peregrina("pg-1", "CBA JOV 0001", null);
-const YA_ENTREGADA = peregrina("pg-2", "CBA JOV 0002", {
+const SIN_ENTREGAR = peregrina("pg-1", "CBA JOV 00001", null);
+const YA_ENTREGADA = peregrina("pg-2", "CBA JOV 00002", {
   tipo: "persona",
   id: "m-2",
   deBaja: false,
   persona: { id: "m-2", nombre: "Beatriz", apellido: "Ruiz", deBaja: false },
 });
-const NUEVA = peregrina("pg-9", "CBA JOV 0009", null);
+const NUEVA = peregrina("pg-9", "CBA JOV 00009", null);
 
 const ANA = { tipo: "persona", id: "m-1" } as const;
 
@@ -114,7 +114,7 @@ describe("EntregarImagen", () => {
   it("abre un diálogo con quien la recibe ya elegido, y asigna", async () => {
     const pantalla = await abrir();
 
-    await buscarYElegir(pantalla, "¿Qué Peregrina?", "CBA JOV 0001", "CBA JOV 0001");
+    await buscarYElegir(pantalla, "¿Qué Peregrina?", "CBA JOV 00001", "CBA JOV 00001");
     await expect
       .element(pantalla.getByRole("status"))
       .toHaveTextContent("queda a cargo de Ana Gómez");
@@ -132,7 +132,7 @@ describe("EntregarImagen", () => {
   it("entrega, y dice de quién se cierra el período, cuando la imagen está afuera", async () => {
     const pantalla = await abrir();
 
-    await buscarYElegir(pantalla, "¿Qué Peregrina?", "CBA JOV 0002", "CBA JOV 0002");
+    await buscarYElegir(pantalla, "¿Qué Peregrina?", "CBA JOV 00002", "CBA JOV 00002");
     await expect
       .element(pantalla.getByRole("status"))
       .toHaveTextContent("Se cierra el período de Beatriz Ruiz");
@@ -184,7 +184,7 @@ describe("EntregarImagen", () => {
     );
     await expect
       .element(pantalla.getByText(/Su Código es/))
-      .toHaveTextContent("CBA JOV 0009");
+      .toHaveTextContent("CBA JOV 00009");
     await expect
       .element(pantalla.getByRole("combobox", { name: "¿Qué Peregrina?" }))
       .toHaveValue(NUEVA.identificacion);
@@ -203,7 +203,7 @@ describe("EntregarImagen", () => {
     });
     const pantalla = await abrir();
 
-    await buscarYElegir(pantalla, "¿Qué Peregrina?", "CBA JOV 0001", "CBA JOV 0001");
+    await buscarYElegir(pantalla, "¿Qué Peregrina?", "CBA JOV 00001", "CBA JOV 00001");
     await pantalla.getByRole("button", { name: "Registrar la entrega" }).click();
 
     await expect
@@ -214,7 +214,7 @@ describe("EntregarImagen", () => {
 
   it("no tiene violaciones de axe en ninguna de las dos vistas", async () => {
     const pantalla = await abrir();
-    await buscarYElegir(pantalla, "¿Qué Peregrina?", "CBA JOV 0002", "CBA JOV 0002");
+    await buscarYElegir(pantalla, "¿Qué Peregrina?", "CBA JOV 00002", "CBA JOV 00002");
     expect(await violacionesDeAxe(pantalla.container)).toEqual([]);
 
     await pantalla

@@ -122,7 +122,7 @@ describe("el alta de una imagen nueva", () => {
   it("no pide numeración anterior, y sin número no manda ninguno", async () => {
     createPeregrinaAction.mockResolvedValue({
       ok: true,
-      data: guardada("CBA JOV 0001", null),
+      data: guardada("CBA JOV 00001", null),
     });
     const pantalla = await render(<AltaRapida rotulacion="nueva" />);
 
@@ -138,13 +138,13 @@ describe("el alta de una imagen nueva", () => {
     const enviado = createPeregrinaAction.mock.calls[0]?.[0];
     expect(enviado).not.toHaveProperty("numeracionAnterior");
     expect(enviado).not.toHaveProperty("numero");
-    await expect.element(pantalla.getByText("CBA JOV 0001")).toBeVisible();
+    await expect.element(pantalla.getByText("CBA JOV 00001")).toBeVisible();
   });
 
   it("manda el número escrito, como número — ADR 0013", async () => {
     createPeregrinaAction.mockResolvedValue({
       ok: true,
-      data: guardada("CBA JOV 0042", null),
+      data: guardada("CBA JOV 00042", null),
     });
     const pantalla = await render(<AltaRapida rotulacion="nueva" />);
 
@@ -184,7 +184,7 @@ describe("el alta de una imagen nueva", () => {
   it("manda la Fecha de consagración cuando se la pone", async () => {
     createPeregrinaAction.mockResolvedValue({
       ok: true,
-      data: guardada("CBA JOV 0001", null),
+      data: guardada("CBA JOV 00001", null),
     });
     const pantalla = await render(<AltaRapida rotulacion="nueva" />);
 

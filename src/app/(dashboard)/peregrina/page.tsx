@@ -216,7 +216,7 @@ export default async function PeregrinaListaPage({
               {filtrado ? (
                 <Vacio
                   titulo="Ninguna imagen coincide"
-                  mensaje="Probá con menos filtros, o revisá el Código: se escribe como «CBA JOV 0001»."
+                  mensaje="Probá con menos filtros, o revisá el Código: se escribe como «CBA JOV 00001»."
                 />
               ) : (
                 <Vacio
@@ -276,7 +276,7 @@ export default async function PeregrinaListaPage({
                         {/* El Código es el link, y es lo primero de la fila:
                             alguien llega con la imagen en la mano y está
                             emparejando esa cadena. `whitespace-nowrap` para que
-                            «CBA JOV 0001» no se corte en tres renglones. */}
+                            «CBA JOV 00001» no se corte en tres renglones. */}
                         <Link
                           href={`/peregrina/${p.id}`}
                           className="font-mono text-lg font-bold whitespace-nowrap text-azul"

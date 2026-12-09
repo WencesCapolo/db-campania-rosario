@@ -273,8 +273,8 @@ describe("los campos", () => {
         etiqueta="¿Qué Peregrina?"
         value=""
         opciones={[
-          { valor: "1", etiqueta: "CBA JOV 0001", detalle: "Sin entregar" },
-          { valor: "2", etiqueta: "CBA JOV 0002", detalle: "La tiene Beatriz Ruiz" },
+          { valor: "1", etiqueta: "CBA JOV 00001", detalle: "Sin entregar" },
+          { valor: "2", etiqueta: "CBA JOV 00002", detalle: "La tiene Beatriz Ruiz" },
         ]}
         alElegir={() => {}}
         sinCoincidencias={(b) => `Ninguna coincide con «${b}».`}
@@ -292,7 +292,7 @@ describe("los campos", () => {
     // tiene que oír quién la tiene, no «0002La tiene».
     await expect
       .element(
-        pantalla.getByRole("option", { name: /^CBA JOV 0002\s*, La tiene Beatriz Ruiz$/ }),
+        pantalla.getByRole("option", { name: /^CBA JOV 00002\s*, La tiene Beatriz Ruiz$/ }),
       )
       .toBeInTheDocument();
     expect(await violacionesDeAxe(pantalla.container)).toEqual([]);

@@ -77,7 +77,7 @@ _Avoid_: Responsable, Portador, Dueño
 A pilgrim image tracked by the campaign.
 
 **Código**:
-The identifier written on a Peregrina, `[Provincia Modalidad Número]` — e.g. `CBA JOV 0001`. The Provincia and Modalidad always come from the image; the **número** may be typed — it is what is already written on many images — or left empty, and then the system takes the next after the highest for that Provincia and Modalidad. The one check is that the Código does not already exist, anywhere; nothing checks that it follows the previous one (ADR 0013). Never parsed to decide permissions. An image registered by its Numeración anterior has none until somebody gives it one. Editing the número recomposes it; nothing else does (ADR 0012, 0013).
+The identifier written on a Peregrina, `[Provincia Modalidad Número]` — e.g. `CBA JOV 00001`, the número padded to five digits (ADR 0019); a four-digit one as painted on older images is read as the same Código. The Provincia and Modalidad always come from the image; the **número** may be typed — it is what is already written on many images — or left empty, and then the system takes the next after the highest for that Provincia and Modalidad. The one check is that the Código does not already exist, anywhere; nothing checks that it follows the previous one (ADR 0013). Never parsed to decide permissions. An image registered by its Numeración anterior has none until somebody gives it one. Editing the número recomposes it; nothing else does (ADR 0012, 0013).
 _Avoid_: ID String
 
 **Numeración anterior**:
