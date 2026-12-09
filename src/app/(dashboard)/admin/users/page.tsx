@@ -23,6 +23,7 @@ import RevocarInvitacion from "./RevocarInvitacion";
 import CopiarEnlaceDeInvitacion from "./CopiarEnlaceDeInvitacion";
 import EditarUsuario from "./EditarUsuario";
 import BajaDeUsuario from "./BajaDeUsuario";
+import InvitarConPlanilla from "@/modules/planilla/InvitarConPlanilla";
 
 /**
  * Usuarios e invitaciones.
@@ -191,7 +192,10 @@ export default async function UsuariosPage({
           </p>
         </div>
 
-        <BotonEnlace href="/admin/users/new">Invitar a alguien</BotonEnlace>
+        <div className="flex flex-wrap gap-3">
+          <InvitarConPlanilla />
+          <BotonEnlace href="/admin/users/new">Invitar a alguien</BotonEnlace>
+        </div>
       </div>
 
       {todas.length === 0 ? (

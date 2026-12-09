@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Boton, { BotonDescarga } from "@/components/Boton";
-import Campo from "@/components/Campo";
 import Dialogo from "@/components/Dialogo";
 import Mensaje from "@/components/Mensaje";
 import { MODALIDAD_LABELS } from "@/modules/peregrina/peregrina.types";
@@ -17,6 +16,7 @@ import type {
   TotalesDeCargaDTO,
 } from "@/modules/planilla/planilla.types";
 import { Revision, cantidad, resumen } from "./RevisionDePlanilla";
+import { Avance, CampoDePlanilla, Pie, useSubidaDePlanilla } from "./PasosDePlanilla";
 
 /**
  * Planilla de Excel — un botón en el encabezado de Peregrinas y de Misioneros,
@@ -111,35 +111,11 @@ function Pasos({
   const router = useRouter();
   const propia = useModalidadPropia();
   const [paso, setPaso] = useState<Paso>({ n: "elegir" });
-  const [archivo, setArchivo] = useState<File | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pendiente, empezar] = useTransition();
+  const { archivo, elegir, error, setError, pendiente, subir } = useSubidaDePlanilla();
 
   const ir = (p: Paso) => {
     setError(null);
     setPaso(p);
-  };
-
-  const enviar = (accion: "revisar" | "cargar") => {
-    if (!archivo) {
-      setError("Elegí la planilla que querés subir.");
-      return;
-    }
-    setError(null);
-    const datos = new FormData();
-    datos.set("archivo", archivo);
-
-    empezar(async () => {
-      if (accion === "revisar") {
-        const r = await revisarPlanillaAction(datos);
-        if (r.ok) setPaso({ n: "revisada", revision: r.data });
-        else setError(r.error);
-        return;
-      }
-      const r = await importarPlanillaAction(datos);
-      if (r.ok) setPaso({ n: "cargada", totales: r.data });
-      else setError(r.error);
-    });
   };
 
   if (paso.n === "cargada") {
@@ -173,24 +149,8 @@ function Pasos({
 
   return (
     <div className="mt-4 space-y-6">
-      {/* El avance: el número y el nombre del paso, no sólo la barra. Hasta
-          elegir no se sabe cuántos pasos son, así que el primero no dice «de». */}
-      <div className="space-y-2">
-        <p className="text-base font-semibold text-tinta">
-          Paso {numero.n}
-          {numero.de ? ` de ${numero.de}` : ""}: {numero.nombre}
-        </p>
-        {numero.de && (
-          <ol className="flex gap-2" aria-hidden>
-            {Array.from({ length: numero.de }, (_, i) => (
-              <li
-                key={i}
-                className={`h-2 flex-1 rounded-full ${i < numero.n ? "bg-azul" : "bg-borde"}`}
-              />
-            ))}
-          </ol>
-        )}
-      </div>
+      {/* Hasta elegir no se sabe cuántos pasos son, así que el primero no dice «de». */}
+      <Avance {...numero} />
 
       {paso.n === "elegir" && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -265,22 +225,18 @@ function Pasos({
             Todavía no se carga nada: el sistema dice qué filas están bien y
             qué corregir en las demás.
           </p>
-          <Campo
-            etiqueta="La planilla llena"
-            ayuda="Un archivo de Excel (.xlsx), de hasta 500 filas."
-            type="file"
-            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            onChange={(e) => {
-              setArchivo(e.target.files?.[0] ?? null);
-              setError(null);
-            }}
-          />
+          <CampoDePlanilla alElegir={elegir} />
           {error && <Mensaje tono="alerta">{error}</Mensaje>}
           <Pie>
             <Boton tono="secundario" onClick={() => ir({ n: "plantilla" })}>
               ← Volver
             </Boton>
-            <Boton disabled={pendiente} onClick={() => enviar("revisar")}>
+            <Boton
+              disabled={pendiente}
+              onClick={() =>
+                subir(revisarPlanillaAction, (revision) => setPaso({ n: "revisada", revision }))
+              }
+            >
               {pendiente ? "Revisando…" : "Revisar la planilla"}
             </Boton>
           </Pie>
@@ -293,21 +249,37 @@ function Pasos({
             Archivo:{" "}
             <span className="font-semibold text-tinta">{archivo?.name}</span>
           </p>
-          <Revision revision={paso.revision} />
+          <Revision
+            revision={paso.revision}
+            resumen={resumen(paso.revision.totales, "Se van a cargar")}
+            describir={(f) => ({
+              titulo: f.misionero,
+              detalle: f.imagen && (
+                <>
+                  Imagen: <span className="font-mono">{f.imagen}</span>
+                </>
+              ),
+            })}
+          />
           {error && <Mensaje tono="alerta">{error}</Mensaje>}
           <Pie>
             <Boton
               tono="secundario"
               onClick={() => {
                 // Otro archivo es otra revisión: la de ahora no vale para él.
-                setArchivo(null);
+                elegir(null);
                 ir({ n: "subir" });
               }}
             >
               ← Subir otro archivo
             </Boton>
             {paso.revision.lista && (
-              <Boton disabled={pendiente} onClick={() => enviar("cargar")}>
+              <Boton
+                disabled={pendiente}
+                onClick={() =>
+                  subir(importarPlanillaAction, (totales) => setPaso({ n: "cargada", totales }))
+                }
+              >
                 {pendiente
                   ? "Cargando…"
                   : `Cargar ${cantidad(paso.revision.totales.misioneros, "Misionero", "Misioneros")}`}
@@ -383,13 +355,5 @@ function ListaParaExportar({
         </BotonDescarga>
       </div>
     </section>
-  );
-}
-
-function Pie({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap justify-between gap-3 border-t-2 border-borde pt-4">
-      {children}
-    </div>
   );
 }

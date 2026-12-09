@@ -2,7 +2,7 @@ import { conexion } from "@/db/unidad-de-trabajo";
 import { users } from "@/db/schema/users";
 import { identidades, identidadIdComoTexto } from "@/db/schema/neon-auth";
 import { diocesisLocalidad } from "@/modules/territorio/territorio.schema";
-import { and, asc, eq, isNull, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, isNotNull, sql } from "drizzle-orm";
 import type { User, NewUser } from "./user.schema";
 
 /**
@@ -57,20 +57,21 @@ export class UserRepository {
   }
 
   /**
-   * The application row behind an email, found through the identity table.
+   * Which of these normalised emails already have an application row, found
+   * through the identity table.
    *
    * There is no email column on `users` — the email lives in `neon_auth`, which
    * Neon owns (ADR 0002), and duplicating it here would give us two answers to
    * the same question. Used to refuse inviting somebody who already has access.
    */
-  static async findPorEmail(email: string): Promise<User | undefined> {
-    const [row] = await conexion()
-      .select({ usuario: users })
+  static async findEmailsConUsuario(emails: string[]): Promise<string[]> {
+    if (emails.length === 0) return [];
+    const rows = await conexion()
+      .select({ email: emailNormalizado })
       .from(users)
       .innerJoin(identidades, eq(identidadIdComoTexto, users.id))
-      .where(eq(emailNormalizado, email.trim().toLowerCase()))
-      .limit(1);
-    return row?.usuario;
+      .where(inArray(emailNormalizado, emails));
+    return rows.map((r) => r.email);
   }
 
   /** One Usuario with their identity, excluding a baja unless asked for. */

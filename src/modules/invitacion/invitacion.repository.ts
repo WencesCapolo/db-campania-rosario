@@ -1,5 +1,5 @@
 import { conexion } from "@/db/unidad-de-trabajo";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { invitacion } from "./invitacion.schema";
 import type { InvitacionRow, NewInvitacionRow } from "./invitacion.schema";
 
@@ -27,6 +27,16 @@ export class InvitacionRepository {
     return row;
   }
 
+  /** Which of these normalised emails have an invitation still pending. */
+  static async findEmailsPendientes(emails: string[]): Promise<string[]> {
+    if (emails.length === 0) return [];
+    const rows = await conexion()
+      .select({ email: invitacion.email })
+      .from(invitacion)
+      .where(and(inArray(invitacion.email, emails), eq(invitacion.estado, "pendiente")));
+    return rows.map((r) => r.email);
+  }
+
   static async findById(id: string): Promise<InvitacionRow | undefined> {
     const [row] = await conexion()
       .select()
@@ -49,6 +59,12 @@ export class InvitacionRepository {
     const [row] = await conexion().insert(invitacion).values(data).returning();
     if (!row) throw new Error("Failed to insert invitacion");
     return row;
+  }
+
+  /** One statement, so a planilla's invitations land all together or not at all. */
+  static async crearVarias(filas: NewInvitacionRow[]): Promise<void> {
+    if (filas.length === 0) return;
+    await conexion().insert(invitacion).values(filas);
   }
 
   /**
@@ -78,4 +94,18 @@ export class InvitacionRepository {
       .returning();
     return row;
   }
+}
+
+const CLAVE_EMAIL_PENDIENTE = "invitacion_email_pendiente_key";
+
+/**
+ * Whether an insert failed because the email already has a pending invitation:
+ * somebody invited it between the check and the write.
+ */
+export function esInvitacionPendienteRepetida(error: unknown): boolean {
+  for (let actual: unknown = error; actual instanceof Error; actual = actual.cause) {
+    const { code, constraint } = actual as { code?: unknown; constraint?: unknown };
+    if (code === "23505" && constraint === CLAVE_EMAIL_PENDIENTE) return true;
+  }
+  return false;
 }

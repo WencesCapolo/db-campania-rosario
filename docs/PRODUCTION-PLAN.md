@@ -83,7 +83,7 @@ Decididos el 2026-12-09, en cuatro ADR. En este orden, una rama cada uno:
 |---|---|---|---|---|
 | A | **Hecho.** Código de cinco cifras: migración que reescribe los existentes, `componerCodigo`, tope 99999, búsqueda y planilla tolerantes a cuatro cifras | 0019 | — | chico |
 | B | **Hecho.** Registro de cambios: tabla `cambio`, triggers, `set_config` del Usuario en cada escritura, test de que ninguna queda sin Usuario, pantalla para admin | 0020 | — | medio |
-| C | **Hecho, salvo invitar en tanda.** Una cuenta por Diócesis/Localidad: territorio en `users` e `invitacion` con `check`, alcance de lectura (de `ea4a303`), regla de territorio en escrituras y entregas, listas y Tablero acotados con planes medidos, invitaciones en tanda, baja de los Buzones compartidos, CONTEXT.md y CLAUDE.md al día | 0018 | B conviene antes, para que el cambio de cuentas quede registrado | grande |
+| C | **Hecho.** Una cuenta por Diócesis/Localidad: territorio en `users` e `invitacion` con `check`, alcance de lectura (de `ea4a303`), regla de territorio en escrituras y entregas, listas y Tablero acotados con planes medidos, invitaciones en tanda, baja de los Buzones compartidos, CONTEXT.md y CLAUDE.md al día | 0018 | B conviene antes, para que el cambio de cuentas quede registrado | grande |
 | D | Planilla por Diócesis/Localidad: filas de sólo imagen, nueva / ya cargada / conflicto, plantilla protegida | 0021 | C, A | medio |
 
 Antes de C: la lista de los ~53 Gmail con su Diócesis/Localidad, y confirmar cuántos días de recuperación da el plan de Neon.

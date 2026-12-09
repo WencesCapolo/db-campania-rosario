@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import Mensaje from "@/components/Mensaje";
 import type {
-  FilaRevisadaDTO,
-  RevisionDTO,
+  FilaConProblemasDTO,
+  RevisionDe,
   TotalesDeCargaDTO,
 } from "@/modules/planilla/planilla.types";
 
@@ -11,9 +12,26 @@ import type {
  * Primero lo que hay que corregir, después lo que conviene mirar, y al final,
  * plegado, lo que está bien: con quinientas filas, las buenas empujarían las
  * que hay que corregir fuera de la pantalla.
+ *
+ * Sirve a cualquier planilla: `resumen` dice qué se carga, y `describir` qué
+ * trae cada fila — un Misionero y su imagen, o un correo y su rol.
  */
 
-export function Revision({ revision }: { revision: RevisionDTO }) {
+/** Qué trae una fila: lo que la nombra, y un renglón más si hace falta. */
+export interface DescripcionDeFila {
+  titulo: string;
+  detalle?: ReactNode;
+}
+
+export function Revision<F extends FilaConProblemasDTO>({
+  revision,
+  resumen,
+  describir,
+}: {
+  revision: RevisionDe<F>;
+  resumen: string;
+  describir: (fila: F) => DescripcionDeFila;
+}) {
   if (revision.errores.length > 0) {
     return (
       <Mensaje tono="alerta">
@@ -41,7 +59,7 @@ export function Revision({ revision }: { revision: RevisionDTO }) {
               ? "La fila está bien."
               : `Las ${revision.filas.length} filas están bien.`}
           </p>
-          <p>{resumen(revision.totales, "Se van a cargar")}</p>
+          <p>{resumen}</p>
           {conAvisos.length > 0 && (
             <p>Mirá los avisos de abajo antes de confirmar.</p>
           )}
@@ -61,10 +79,10 @@ export function Revision({ revision }: { revision: RevisionDTO }) {
       )}
 
       {conErrores.length > 0 && (
-        <ListaDeFilas titulo="Para corregir" filas={conErrores} />
+        <ListaDeFilas titulo="Para corregir" filas={conErrores} describir={describir} />
       )}
       {conAvisos.length > 0 && (
-        <ListaDeFilas titulo="Para mirar" filas={conAvisos} />
+        <ListaDeFilas titulo="Para mirar" filas={conAvisos} describir={describir} />
       )}
       {bien.length > 0 && (
         // Plegadas: con quinientas filas, las que están bien empujarían las
@@ -75,7 +93,7 @@ export function Revision({ revision }: { revision: RevisionDTO }) {
           </summary>
           <ul className="divide-y divide-borde border-t-2 border-borde">
             {bien.map((f) => (
-              <FilaRevisada key={f.numero} fila={f} />
+              <FilaRevisada key={f.numero} fila={f} descripcion={describir(f)} />
             ))}
           </ul>
         </details>
@@ -84,38 +102,42 @@ export function Revision({ revision }: { revision: RevisionDTO }) {
   );
 }
 
-function ListaDeFilas({
+function ListaDeFilas<F extends FilaConProblemasDTO>({
   titulo,
   filas,
+  describir,
 }: {
   titulo: string;
-  filas: FilaRevisadaDTO[];
+  filas: F[];
+  describir: (fila: F) => DescripcionDeFila;
 }) {
   return (
     <div className="space-y-2">
       <h3 className="text-lg font-bold text-tinta">{titulo}</h3>
       <ul className="divide-y divide-borde rounded-control border-2 border-borde">
         {filas.map((f) => (
-          <FilaRevisada key={f.numero} fila={f} />
+          <FilaRevisada key={f.numero} fila={f} descripcion={describir(f)} />
         ))}
       </ul>
     </div>
   );
 }
 
-function FilaRevisada({ fila }: { fila: FilaRevisadaDTO }) {
+function FilaRevisada({
+  fila,
+  descripcion,
+}: {
+  fila: FilaConProblemasDTO;
+  descripcion: DescripcionDeFila;
+}) {
   return (
     <li className="space-y-1 px-4 py-3 text-base">
       <p className="text-tinta">
         <span className="font-semibold">Fila {fila.numero}</span>
         {" · "}
-        {fila.misionero}
+        {descripcion.titulo}
       </p>
-      {fila.imagen && (
-        <p className="text-tinta-suave">
-          Imagen: <span className="font-mono">{fila.imagen}</span>
-        </p>
-      )}
+      {descripcion.detalle && <p className="text-tinta-suave">{descripcion.detalle}</p>}
       {fila.errores.map((e) => (
         <p key={e} className="flex items-start gap-2 font-semibold text-peligro">
           <span aria-hidden>✕</span>

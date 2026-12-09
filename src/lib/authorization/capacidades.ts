@@ -42,6 +42,30 @@ export function rolesAsignables(actor: Role): Role[] {
   return ROLE_HIERARCHY.filter((rol) => administraRol(actor, rol));
 }
 
+/** Refuses a rol that may hand out no rol at all: it invites nobody, and sees no pending list. */
+export function exigirPuedeInvitar(actor: CurrentUser, operacion: string): void {
+  if (rolesAsignables(actor.role).length > 0) return;
+
+  registrarDenegacion({ actor, operacion, motivo: "el rol no puede invitar a nadie" });
+  throw new NoAutorizadoError(
+    "Tu rol no puede invitar usuarios. Pedíselo a un Asesor Nacional."
+  );
+}
+
+/** Refuses an invitation to a rol this Actor may not hand out. */
+export function exigirPuedeInvitarAlRol(
+  actor: CurrentUser,
+  rol: Role,
+  operacion: string
+): void {
+  if (administraRol(actor.role, rol)) return;
+
+  registrarDenegacion({ actor, operacion, motivo: `intento de invitar al rol ${rol}` });
+  throw new NoAutorizadoError(
+    "No podés invitar a alguien con ese rol: sólo podés invitar por debajo del tuyo."
+  );
+}
+
 /** The one Modalidad a rol is bound to, or null when it loads all of them. */
 export function modalidadPropia(rol: Role): Modalidad | null {
   return rol === "dirigente_joven" ? "JOV" : null;

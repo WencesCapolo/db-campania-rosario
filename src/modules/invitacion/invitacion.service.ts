@@ -1,6 +1,7 @@
 import { exigirDiocesisVigente } from "@/modules/territorio/territorio.guardas";
 import { enNombreDe } from "@/db/unidad-de-trabajo";
 import { InvitacionRepository } from "./invitacion.repository";
+import { motivosParaNoInvitar } from "./invitacion.guardas";
 import type { InvitacionRow } from "./invitacion.schema";
 import type {
   Identidad,
@@ -11,7 +12,8 @@ import { UserRepository } from "@/modules/user/user.repository";
 import type { CurrentUser } from "@/modules/user/user.types";
 import {
   administraRol,
-  rolesAsignables,
+  exigirPuedeInvitar,
+  exigirPuedeInvitarAlRol,
 } from "@/lib/authorization/capacidades";
 import { registrarDenegacion } from "@/lib/authorization/registro";
 import {
@@ -52,25 +54,11 @@ export class InvitacionService {
     };
   }
 
-  /** A rol that can invite somebody may also see the pending list. */
-  private static exigirPuedeInvitar(actor: CurrentUser, operacion: string): void {
-    if (rolesAsignables(actor.role).length > 0) return;
-
-    registrarDenegacion({
-      actor,
-      operacion,
-      motivo: "el rol no puede invitar a nadie",
-    });
-    throw new NoAutorizadoError(
-      "Tu rol no puede invitar usuarios. Pedíselo a un Asesor Nacional."
-    );
-  }
-
   // ── Reads ───────────────────────────────────────────────────────────────────
 
   /** User story 13 — who has been invited and has not signed in yet. */
   static async listarPendientes(actor: CurrentUser): Promise<InvitacionDTO[]> {
-    InvitacionService.exigirPuedeInvitar(actor, "InvitacionService.listarPendientes");
+    exigirPuedeInvitar(actor, "InvitacionService.listarPendientes");
 
     const rows = await InvitacionRepository.findPendientes();
     return rows.map(InvitacionService.toDTO);
@@ -90,7 +78,7 @@ export class InvitacionService {
   ): Promise<InvitacionDTO> {
     return enNombreDe(actor, async () => {
       const operacion = "InvitacionService.invitar";
-      InvitacionService.exigirPuedeInvitar(actor, operacion);
+      exigirPuedeInvitar(actor, operacion);
 
       // Normalised here and not only in the Zod schema. An invitation is matched
       // to an identity by email and nothing else, so both sides of that comparison
@@ -99,27 +87,10 @@ export class InvitacionService {
       const email = normalizarEmail(input.email);
       if (!email) throw new ValidacionError("El email es obligatorio.");
 
-      if (!administraRol(actor.role, input.rol)) {
-        registrarDenegacion({
-          actor,
-          operacion,
-          motivo: `intento de invitar al rol ${input.rol}`,
-        });
-        throw new NoAutorizadoError(
-          "No podés invitar a alguien con ese rol: sólo podés invitar por debajo del tuyo."
-        );
-      }
+      exigirPuedeInvitarAlRol(actor, input.rol, operacion);
 
-      // An invitation whose person already has access is not an invitation.
-      const existente = await UserRepository.findPorEmail(email);
-      if (existente) {
-        throw new ConflictoError(`${email} ya tiene un usuario en el sistema.`);
-      }
-
-      const pendiente = await InvitacionRepository.findPendientePorEmail(email);
-      if (pendiente) {
-        throw new ConflictoError(`Ya hay una invitación pendiente para ${email}.`);
-      }
+      const motivo = (await motivosParaNoInvitar([email])).get(email);
+      if (motivo) throw new ConflictoError(motivo);
 
       const diocesisLocalidadId = input.diocesisLocalidadId ?? null;
       if (diocesisLocalidadId) await exigirDiocesisVigente(diocesisLocalidadId);
@@ -139,7 +110,7 @@ export class InvitacionService {
   static async revocar(actor: CurrentUser, id: string): Promise<InvitacionDTO> {
     return enNombreDe(actor, async () => {
       const operacion = "InvitacionService.revocar";
-      InvitacionService.exigirPuedeInvitar(actor, operacion);
+      exigirPuedeInvitar(actor, operacion);
 
       const actual = await InvitacionRepository.findById(id);
       if (!actual) {

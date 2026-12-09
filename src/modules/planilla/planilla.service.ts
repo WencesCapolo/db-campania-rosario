@@ -58,19 +58,26 @@ import {
   celdaDeFecha,
   claveDeTitulo,
   escribirLibro,
-  leerHoja,
   type ColumnaDeSalida,
   type FilaLeida,
   type HojaDeSalida,
   type ValorLeido,
 } from "./planilla.libro";
+import {
+  Resolutor,
+  diaDeCelda,
+  etiquetaDeTerritorio,
+  iguales,
+  leerFilas,
+  textoDe,
+  type TerritorioDeImportacion,
+} from "./planilla.lectura";
 import { PlanillaRepository, type CargaDePlanilla } from "./planilla.repository";
 import {
   COLUMNAS,
   COLUMNAS_DE_IMAGEN_NUEVA,
   COLUMNAS_OBLIGATORIAS,
   HOJA_DE_MISIONEROS,
-  MAXIMO_DE_BYTES,
   MAXIMO_DE_FILAS,
   type ColumnaDeImportacion,
   type FilaRevisadaDTO,
@@ -515,45 +522,14 @@ export class PlanillaService {
       filas: [],
     });
 
-    if (archivo.byteLength > MAXIMO_DE_BYTES) {
-      return vacia([
-        `El archivo pesa más de ${MAXIMO_DE_BYTES / 1024 / 1024} MB. ` +
-          `Partilo en planillas de hasta ${MAXIMO_DE_FILAS} filas.`,
-      ]);
-    }
-
-    const hoja = await leerHoja(archivo, HOJA_DE_MISIONEROS);
-
-    const faltan = COLUMNAS_OBLIGATORIAS.filter(
-      (c) => !hoja.titulos.includes(claveDeTitulo(COLUMNAS[c]))
+    const hoja = await leerFilas(
+      archivo,
+      HOJA_DE_MISIONEROS,
+      COLUMNAS_OBLIGATORIAS.map((c) => COLUMNAS[c])
     );
-    if (faltan.length > 0) {
-      return vacia([
-        `Falta${faltan.length > 1 ? "n" : ""} la${faltan.length > 1 ? "s" : ""} ` +
-          `columna${faltan.length > 1 ? "s" : ""} ` +
-          faltan.map((c) => `«${COLUMNAS[c]}»`).join(", ") +
-          ". Usá la plantilla que se descarga de esta pantalla: la primera fila " +
-          "tiene que tener los títulos.",
-      ]);
-    }
-    if (hoja.filas.length === 0) {
-      return vacia(["La planilla no tiene ninguna fila con datos debajo de los títulos."]);
-    }
-    if (hoja.filas.length > MAXIMO_DE_FILAS) {
-      return vacia([
-        `La planilla tiene ${hoja.filas.length} filas, y el máximo es ` +
-          `${MAXIMO_DE_FILAS}. Partila en varias.`,
-      ]);
-    }
+    if ("error" in hoja) return vacia([hoja.error]);
 
-    const territorios = new Resolutor(
-      (await TerritorioRepository.findDiocesisLocalidades()).map((t) => ({
-        id: t.diocesis.id,
-        etiqueta: etiquetaDeTerritorio(t.diocesis.nombre, t.provincia.nombre),
-        nombre: t.diocesis.nombre,
-        provincia: { id: t.provincia.id, abreviatura: t.provincia.abreviatura },
-      }))
-    );
+    const territorios = await Resolutor.deLosVigentes();
 
     // ── Cada fila por sí sola ──
     const filas = hoja.filas.map((f) => leerFila(f, territorios));
@@ -834,23 +810,14 @@ function leerFila(fila: FilaLeida, territorios: Resolutor): FilaPlaneada {
 
   // ── El territorio ──
   const textoDeDiocesis = texto("diocesis");
-  let territorio: ReturnType<Resolutor["buscar"]> = null;
+  let lugar: TerritorioDeImportacion | null = null;
   if (!textoDeDiocesis) {
     errores.push("Falta la Diócesis/Localidad.");
   } else {
-    territorio = territorios.buscar(textoDeDiocesis);
-    if (territorio === "ambigua") {
-      errores.push(
-        `Hay más de una Diócesis/Localidad «${textoDeDiocesis}». Elegila de la ` +
-          "lista de la planilla, que dice la Provincia."
-      );
-    } else if (territorio === null) {
-      errores.push(
-        `No encontramos la Diócesis/Localidad «${textoDeDiocesis}». Elegila de la lista de la planilla.`
-      );
-    }
+    const resuelto = territorios.resolver(textoDeDiocesis);
+    if ("error" in resuelto) errores.push(resuelto.error);
+    else lugar = resuelto.territorio;
   }
-  const lugar = territorio && territorio !== "ambigua" ? territorio : null;
 
   // ── El Centro ──
   const textoDeCentro = texto("centroTipo");
@@ -985,14 +952,6 @@ function leerFila(fila: FilaLeida, territorios: Resolutor): FilaPlaneada {
 
 // ── Lectura de celdas ─────────────────────────────────────────────────────────
 
-/** El texto de una celda. Un teléfono escrito como número sigue siendo texto. */
-function textoDe(v: ValorLeido | undefined): string | undefined {
-  if (v === undefined) return undefined;
-  if (v instanceof Date) return diaDeCelda(v);
-  const t = String(v).trim();
-  return t === "" ? undefined : t;
-}
-
 /** Un número entero escrito en la celda, o NaN si dice otra cosa. */
 function numeroDe(texto: string): number {
   return /^\d+$/.test(texto) ? Number(texto) : Number.NaN;
@@ -1020,15 +979,6 @@ function fechaDe(v: ValorLeido): string | null {
   return null;
 }
 
-/** El día de una celda de fecha: Excel las guarda a medianoche UTC. */
-function diaDeCelda(d: Date): string {
-  const mes = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const dia = String(d.getUTCDate()).padStart(2, "0");
-  return `${d.getUTCFullYear()}-${mes}-${dia}`;
-}
-
-const iguales = (a: string, b: string) => normalizarNombre(a) === normalizarNombre(b);
-
 function etiquetaDeModalidad(m: Modalidad): string {
   return `${m} — ${MODALIDAD_LABELS[m]}`;
 }
@@ -1039,44 +989,6 @@ function modalidadDe(texto: string): Modalidad | null {
   const porCodigo = MODALIDADES.find((m) => m === codigo);
   if (porCodigo) return porCodigo;
   return MODALIDADES.find((m) => iguales(MODALIDAD_LABELS[m], texto)) ?? null;
-}
-
-function etiquetaDeTerritorio(nombre: string, provincia: string): string {
-  return `${nombre} (${provincia})`;
-}
-
-interface TerritorioDeImportacion {
-  id: string;
-  etiqueta: string;
-  nombre: string;
-  provincia: { id: string; abreviatura: string };
-}
-
-/**
- * Encuentra una Diócesis/Localidad por lo que dice la celda: la etiqueta del
- * desplegable, «Rosario (Santa Fe)», o el nombre solo cuando no se repite entre
- * Provincias. Sin acentos ni mayúsculas, como el resto del territorio.
- */
-class Resolutor {
-  private porEtiqueta = new Map<string, TerritorioDeImportacion>();
-  private porNombre = new Map<string, TerritorioDeImportacion[]>();
-
-  constructor(territorios: TerritorioDeImportacion[]) {
-    for (const t of territorios) {
-      this.porEtiqueta.set(normalizarNombre(t.etiqueta), t);
-      const n = normalizarNombre(t.nombre);
-      this.porNombre.set(n, [...(this.porNombre.get(n) ?? []), t]);
-    }
-  }
-
-  buscar(texto: string): TerritorioDeImportacion | "ambigua" | null {
-    const n = normalizarNombre(texto).replace(/\s+/g, " ");
-    const exacta = this.porEtiqueta.get(n);
-    if (exacta) return exacta;
-    const porNombre = this.porNombre.get(n) ?? [];
-    if (porNombre.length > 1) return "ambigua";
-    return porNombre[0] ?? null;
-  }
 }
 
 /** De un Matrimonio, el dato de cada uno con su nombre. */

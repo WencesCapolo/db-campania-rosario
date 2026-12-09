@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { filtrosDeMisioneroSchema } from "@/modules/misionero/misionero.types";
+import type { Role } from "@/modules/user/user.schema";
 
 /**
  * Planillas de Excel — ADR 0017.
@@ -7,6 +8,7 @@ import { filtrosDeMisioneroSchema } from "@/modules/misionero/misionero.types";
  * Exportar es una lectura con los filtros de la pantalla. Importar crea
  * Misioneros, cada uno con una imagen opcional que se le entrega, y es todo o
  * nada: se revisa, y sólo una planilla sin errores se carga, en una transacción.
+ * Una planilla de Invitaciones (ADR 0018) sigue los mismos pasos.
  */
 
 /** Más que esto no es una carga a mano: es una migración, y se hace de otra forma. */
@@ -62,26 +64,33 @@ export const COLUMNAS_DE_IMAGEN_NUEVA: readonly ColumnaDeImportacion[] = [
 
 // ── Lo que vuelve a la pantalla ───────────────────────────────────────────────
 
-/** Una fila de la planilla, como la revisión la entendió. */
-export interface FilaRevisadaDTO {
+/** Lo que toda fila revisada dice, sea lo que sea que carga. */
+export interface FilaConProblemasDTO {
   /** El número de fila en Excel, para que se encuentre a la primera. */
   numero: number;
-  /** «Gómez, Ana», o lo que se pueda decir de una fila sin nombre. */
-  misionero: string;
-  /** Qué imagen se le entrega, si alguna — su Identificación y de dónde sale. */
-  imagen: string | null;
   /** Frenan la carga entera. */
   errores: string[];
   /** No la frenan: algo que quien carga sabe y el sistema no. */
   avisos: string[];
 }
 
-export interface RevisionDTO {
-  filas: FilaRevisadaDTO[];
+export interface RevisionDe<F extends FilaConProblemasDTO> {
+  filas: F[];
   /** Lo que está mal en la planilla y no en una fila: columnas, tamaño. */
   errores: string[];
   /** Ningún error, ni general ni de fila: se puede cargar. */
   lista: boolean;
+}
+
+/** Una fila de la planilla de Misioneros, como la revisión la entendió. */
+export interface FilaRevisadaDTO extends FilaConProblemasDTO {
+  /** «Gómez, Ana», o lo que se pueda decir de una fila sin nombre. */
+  misionero: string;
+  /** Qué imagen se le entrega, si alguna — su Identificación y de dónde sale. */
+  imagen: string | null;
+}
+
+export interface RevisionDTO extends RevisionDe<FilaRevisadaDTO> {
   totales: TotalesDeCargaDTO;
 }
 
@@ -90,6 +99,28 @@ export interface TotalesDeCargaDTO {
   imagenesNuevas: number;
   entregas: number;
 }
+
+// ── Invitaciones — ADR 0018 ───────────────────────────────────────────────────
+
+export const HOJA_DE_INVITACIONES = "Invitaciones";
+
+export const COLUMNAS_DE_INVITACION = {
+  email: "Correo",
+  rol: "Rol",
+  diocesis: "Diócesis/Localidad",
+} as const;
+
+/** Una fila de la planilla de Invitaciones, como la revisión la entendió. */
+export interface InvitacionRevisadaDTO extends FilaConProblemasDTO {
+  /** El correo, como quedaría guardado si se entendió, o como está escrito. */
+  email: string;
+  /** Null cuando la celda no nombra un rol. */
+  rol: Role | null;
+  /** La etiqueta de la Diócesis/Localidad, cuando se encontró. */
+  diocesis: string | null;
+}
+
+export type RevisionDeInvitacionesDTO = RevisionDe<InvitacionRevisadaDTO>;
 
 // ── Filtros de las descargas ──────────────────────────────────────────────────
 
