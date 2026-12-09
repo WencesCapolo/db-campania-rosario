@@ -1,5 +1,7 @@
 # Un Buzón por función, no por territorio: todos ven el país, y la Modalidad acota lo que se escribe
 
+> **Reemplazada en lo territorial por ADR 0018** (2026-12-09): vuelve una cuenta personal por Diócesis/Localidad para los dos rols que cargan, que leen y escriben sólo la suya. Lo de la Modalidad sigue vigente.
+
 2026-10-29. Reemplaza la parte territorial de ADR 0001 y 0003, y la idea de ADR 0011 de que un Buzón es de una Diócesis/Localidad.
 
 ## Lo que pasó

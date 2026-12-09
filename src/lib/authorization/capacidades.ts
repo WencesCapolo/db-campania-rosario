@@ -1,22 +1,20 @@
 import { NoAutorizadoError } from "@/lib/errors";
 import { registrarDenegacion } from "./registro";
 import { ROLE_HIERARCHY, superaEnRango, type Role } from "@/db/schema/users";
+import { llevaDiocesis } from "@/lib/permissions";
 import type { CurrentUser } from "@/modules/user/user.types";
 import type { Modalidad } from "@/modules/peregrina/peregrina.schema";
 
 /**
- * What a rol may *do*, as opposed to what it may see — ADR 0016.
+ * What a rol may do, and where — ADR 0016 and 0018.
  *
- * Every rol sees the whole country. They differ in two things only:
+ *   admin, asesor_nacional  → configure: Usuarios, Invitaciones, Territorio;
+ *                             read and write the whole country
+ *   responsable_diocesano   → load records of every Modalidad, of its Diócesis/Localidad
+ *   dirigente_joven         → load records of the JOV Modalidad, of its Diócesis/Localidad
  *
- *   admin, asesor_nacional  → configure: Usuarios, Invitaciones, Territorio
- *   responsable_diocesano   → load records of every Modalidad
- *   dirigente_joven         → load records of the JOV Modalidad
- *
- * The Modalidad bound is a bound on *writes*. A Dirigente Joven reads every
- * Peregrina, figure and Misionero like anybody else — a Misionero has no
- * Modalidad, and hiding the other images would leave holes in every history
- * without protecting anything from people the Campaña trusts.
+ * The Diócesis/Localidad bounds reads and writes. The Modalidad bounds only
+ * writes: a Dirigente Joven reads every image of its Diócesis.
  */
 
 const ROLES_QUE_CONFIGURAN: readonly Role[] = ["admin", "asesor_nacional"];
@@ -86,4 +84,57 @@ export function exigirModalidad(
   throw new NoAutorizadoError(
     "Tu usuario carga sólo Peregrinas de la Modalidad Jóvenes."
   );
+}
+
+/**
+ * The Diócesis/Localidad an Actor reads and writes, or null for the country —
+ * ADR 0018. Fails closed: a rol that carries one and has none is refused, though
+ * the `users_diocesis_segun_rol` check makes that unreachable.
+ */
+export function diocesisPropia(actor: CurrentUser): string | null {
+  if (!llevaDiocesis(actor.role)) return null;
+  if (actor.diocesisLocalidadId) return actor.diocesisLocalidadId;
+
+  registrarDenegacion({ actor, operacion: "diocesisPropia", motivo: "rol de carga sin Diócesis/Localidad" });
+  throw new NoAutorizadoError("Tu usuario no tiene una Diócesis/Localidad asignada.");
+}
+
+export function enSuDiocesis(actor: CurrentUser, diocesisLocalidadId: string): boolean {
+  const propia = diocesisPropia(actor);
+  return propia === null || propia === diocesisLocalidadId;
+}
+
+/**
+ * Refuses a read or a write of a record in another Diócesis/Localidad. Called
+ * with every one a write touches — on a move, where the record is and where it
+ * is going — as `exigirModalidad` is.
+ */
+export function exigirDiocesis(
+  actor: CurrentUser,
+  diocesisLocalidadId: string,
+  operacion: string
+): void {
+  if (enSuDiocesis(actor, diocesisLocalidadId)) return;
+
+  registrarDenegacion({ actor, operacion, motivo: "registro de otra Diócesis/Localidad" });
+  throw new NoAutorizadoError(
+    "Eso es de otra Diócesis/Localidad. Tu usuario lee y carga sólo la suya."
+  );
+}
+
+/**
+ * A list's filters bounded to the Actor's Diócesis/Localidad. Filters come from
+ * an address anybody can edit, so asking for another one is refused rather than
+ * quietly replaced: a figure labelled with somebody else's Diócesis would be a
+ * wrong answer where a refusal is a right one.
+ */
+export function acotarALaDiocesis<F extends { diocesisLocalidadId?: string }>(
+  actor: CurrentUser,
+  filtros: F,
+  operacion: string
+): F {
+  const propia = diocesisPropia(actor);
+  if (propia === null) return filtros;
+  if (filtros.diocesisLocalidadId) exigirDiocesis(actor, filtros.diocesisLocalidadId, operacion);
+  return { ...filtros, diocesisLocalidadId: propia };
 }

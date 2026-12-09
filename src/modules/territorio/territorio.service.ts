@@ -15,7 +15,7 @@ import type {
   UsoTerritorio,
 } from "./territorio.types";
 import type { CurrentUser } from "@/modules/user/user.types";
-import { configura } from "@/lib/authorization/capacidades";
+import { configura, diocesisPropia } from "@/lib/authorization/capacidades";
 import { registrarDenegacion } from "@/lib/authorization/registro";
 import {
   ConflictoError,
@@ -78,18 +78,21 @@ export class TerritorioService {
 
   /**
    * The selection list a Usuario picks a territory from. Excludes anything
-   * given de baja.
+   * given de baja, and for a rol that loads records, every Diócesis/Localidad
+   * but its own (ADR 0018).
    */
   static async listarDiocesisLocalidades(
     actor: CurrentUser,
     filtros: { provinciaId?: string } = {}
   ): Promise<DiocesisLocalidadDTO[]> {
-    void actor;
+    const propia = diocesisPropia(actor);
     const rows = await TerritorioRepository.findDiocesisLocalidades({
       provinciaId: filtros.provinciaId,
     });
 
-    return rows.map(mapearDiocesisLocalidad);
+    return rows
+      .filter((r) => propia === null || r.diocesis.id === propia)
+      .map(mapearDiocesisLocalidad);
   }
 
   /**

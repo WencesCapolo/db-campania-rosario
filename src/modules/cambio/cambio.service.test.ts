@@ -61,7 +61,7 @@ describe("el registro de cambios", () => {
   });
 
   it("sólo lo leen los rols que configuran", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano" });
+    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
     await expect(CambioService.listPagina(responsable, {})).rejects.toThrow(NoAutorizadoError);
     await expect(CambioService.listPagina(admin, {})).resolves.toMatchObject({ pagina: 1 });

@@ -27,6 +27,7 @@ import {
   NoEncontradoError,
   ValidacionError,
 } from "@/lib/errors";
+import { acotarALaDiocesis, exigirDiocesis } from "@/lib/authorization/capacidades";
 import { AsignacionRepository } from "@/modules/asignacion/asignacion.repository";
 import { MatrimonioRepository } from "./matrimonio.repository";
 // ↑ A service reading another module's *repository* for a cross-entity guard.
@@ -39,9 +40,9 @@ import { MatrimonioRepository } from "./matrimonio.repository";
  *
  * Responsibility: business logic for misionero entities.
  *
- * Every method takes the Actor first — ADR 0001. Every rol reads and writes any
- * Misionero in the country (ADR 0016): a Misionero has no Modalidad, so there
- * is nothing here for the Actor's rol to narrow.
+ * Every method takes the Actor first — ADR 0001. A rol that loads records reads
+ * and writes the Misioneros of its Diócesis/Localidad (ADR 0018). A Misionero
+ * has no Modalidad, so that is the only bound.
  */
 export class MisioneroService {
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -63,19 +64,22 @@ export class MisioneroService {
       : { tipo: "matrimonio", matrimonio: mapearMatrimonio(fila.matrimonio) };
   }
 
-  /** The row, given de baja or not, or a refusal that says it does not exist. */
+  /** The row, given de baja or not, if it is in the Actor's Diócesis/Localidad. */
   private static async exigirExistente(
-    id: string
+    actor: CurrentUser,
+    id: string,
+    operacion: string
   ): Promise<MisioneroConTerritorio> {
     const row = await MisioneroRepository.findById(id, { incluirBajas: true });
     if (!row) throw new NoEncontradoError("No existe ese Misionero.");
+    exigirDiocesis(actor, row.misionero.diocesisLocalidadId, operacion);
     return row;
   }
 
   // ── Reads ──────────────────────────────────────────────────────────────────
 
   static async getById(actor: CurrentUser, id: string): Promise<MisioneroDTO> {
-    const row = await MisioneroService.exigirExistente(id);
+    const row = await MisioneroService.exigirExistente(actor, id, "MisioneroService.getById");
     return MisioneroService.toDTO(row);
   }
 
@@ -88,7 +92,7 @@ export class MisioneroService {
     actor: CurrentUser,
     id: string
   ): Promise<string | null> {
-    await MisioneroService.exigirExistente(id);
+    await MisioneroService.exigirExistente(actor, id, "MisioneroService.matrimonioActivo");
     const fila = await MatrimonioRepository.deMisionero(id);
     return fila?.id ?? null;
   }
@@ -110,7 +114,9 @@ export class MisioneroService {
     actor: CurrentUser,
     filtros: FiltrosTerritoriales & { q?: string }
   ): Promise<TenedorDTO[]> {
-    const rows = await MisioneroRepository.findFiltrados(filtros);
+    const rows = await MisioneroRepository.findFiltrados(
+      acotarALaDiocesis(actor, filtros, "MisioneroService.listFiltrados")
+    );
     return rows.map(MisioneroService.toTenedorDTO);
   }
 
@@ -128,6 +134,7 @@ export class MisioneroService {
     filtros: FiltrosTerritoriales & { q?: string },
     pagina = 1
   ): Promise<Pagina<TenedorDTO>> {
+    filtros = acotarALaDiocesis(actor, filtros, "MisioneroService.listPagina");
     const total = await MisioneroRepository.contarFiltrados(filtros);
     const actual = paginaExistente(pagina, cantidadDePaginas(total));
 
@@ -151,6 +158,7 @@ export class MisioneroService {
   ): Promise<MisioneroDTO> {
     return enNombreDe(actor, async () => {
       const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
+      exigirDiocesis(actor, input.diocesisLocalidadId, "MisioneroService.create");
 
       const row = await MisioneroRepository.create({
         nombre: input.nombre,
@@ -177,7 +185,8 @@ export class MisioneroService {
     input: UpdateMisioneroInput
   ): Promise<MisioneroDTO> {
     return enNombreDe(actor, async () => {
-      const actual = await MisioneroService.exigirExistente(id);
+      const operacion = "MisioneroService.update";
+      const actual = await MisioneroService.exigirExistente(actor, id, operacion);
 
       // A spouse's territory and Centro belong to the household (ADR 0010):
       // changing them for one of the two would split the couple across two
@@ -197,6 +206,14 @@ export class MisioneroService {
         input.diocesisLocalidadId !== undefined &&
         input.diocesisLocalidadId !== actual.misionero.diocesisLocalidadId
       ) {
+        exigirDiocesis(actor, input.diocesisLocalidadId, operacion);
+        const pendientes = await AsignacionRepository.findAbiertasDeMisionero(id);
+        if (pendientes.length > 0) {
+          throw new ConflictoError(
+            `Tiene a cargo ${pendientes.map((p) => p.peregrinaIdentificacion).join(", ")}. ` +
+              "Registrá la devolución antes de pasarlo a otra Diócesis/Localidad."
+          );
+        }
         await exigirDiocesisVigente(input.diocesisLocalidadId);
       }
 
@@ -228,7 +245,7 @@ export class MisioneroService {
     input: AddResumenAnualInput
   ): Promise<MisioneroDTO> {
     return enNombreDe(actor, async () => {
-      await MisioneroService.exigirExistente(input.misioneroId);
+      await MisioneroService.exigirExistente(actor, input.misioneroId, "MisioneroService.addResumenAnual");
 
       if (input.year > new Date().getFullYear()) {
         throw new ValidacionError("Año inválido.");
@@ -261,7 +278,7 @@ export class MisioneroService {
     id: string
   ): Promise<MisioneroDTO> {
     return enNombreDe(actor, async () => {
-      const actual = await MisioneroService.exigirExistente(id);
+      const actual = await MisioneroService.exigirExistente(actor, id, "MisioneroService.darDeBaja");
 
       const pendientes =
         await AsignacionRepository.findAbiertasDeMisionero(id);
@@ -283,7 +300,7 @@ export class MisioneroService {
     id: string
   ): Promise<MisioneroDTO> {
     return enNombreDe(actor, async () => {
-      await MisioneroService.exigirExistente(id);
+      await MisioneroService.exigirExistente(actor, id, "MisioneroService.reactivar");
 
       const row = await MisioneroRepository.reactivar(id);
       if (!row) throw new ConflictoError("Ese Misionero no estaba dado de baja.");

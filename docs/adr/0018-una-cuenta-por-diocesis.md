@@ -1,6 +1,6 @@
 # Una cuenta por Diócesis/Localidad: cada uno lee y escribe sólo la suya
 
-2026-12-09. Reemplaza ADR 0016 en lo que tiene de alcance: vuelve a haber territorio en los dos rols que cargan, y ahora acota también las lecturas. Toca ADR 0011 en lo que dice del Buzón compartido. A implementar.
+2026-12-09. Reemplaza ADR 0016 en lo que tiene de alcance: vuelve a haber territorio en los dos rols que cargan, y ahora acota también las lecturas. Toca ADR 0011 en lo que dice del Buzón compartido. Migración 0019.
 
 ## Lo que pasó
 
@@ -22,13 +22,13 @@ El 2026-11-25 la Campaña pidió lo contrario, y esta vez con las cuentas en la 
 | `dirigente_joven` | personal, **una Diócesis/Localidad** | su Diócesis/Localidad | Peregrinas `JOV`, Misioneros, Asignaciones de imágenes `JOV`, de su Diócesis/Localidad | no |
 
 - **El territorio de un Usuario es una Diócesis/Localidad, y es obligatorio para los dos rols que cargan.** Vuelve `diocesis_localidad_id` a `users` y a `invitacion`, con un `check` que lo exige para `responsable_diocesano` y `dirigente_joven` y lo prohíbe para los otros dos. Un Usuario de carga sin territorio no existe, así que no hay que decidir qué ve.
-- **Vuelve un alcance de lectura.** Lo que se borró en `ea4a303` (`derivarAlcance`, el parámetro de alcance en los repositorios) es el punto de partida, no un diseño nuevo: `git show ea4a303` lo tiene entero. Un Actor territorial lee las Peregrinas y los Misioneros de su Diócesis/Localidad; admin y Asesor Nacional, el país. El alcance lo deriva el servicio del Actor, nunca lo elige la pantalla, y nunca es opcional (ADR 0001).
+- **Vuelve un alcance de lectura, como filtro forzado.** No se rehízo el `Alcance` de `ea4a303`, que viajaba como parámetro por cada lectura de cada repositorio: los repositorios ya filtran por Diócesis/Localidad, así que el servicio pasa los filtros por `acotarALaDiocesis` y un registro suelto por `exigirDiocesis`, los dos en `capacidades.ts`. Un Actor territorial lee las Peregrinas y los Misioneros de su Diócesis/Localidad; admin y Asesor Nacional, el país. Lo deriva el servicio del Actor, nunca lo elige la pantalla (ADR 0001).
 - **Una escritura controla sus dos puntas**, como la Modalidad: crear o editar una Peregrina o un Misionero exige que la Diócesis/Localidad que tiene *y* la que se le da sean la del Actor. Un Responsable no puede mudar nada fuera de la suya; eso lo hace un admin o un Asesor Nacional. La regla vive en `capacidades.ts`, al lado de `exigirModalidad`, y registra la denegación igual.
 - **Imagen y Tenedor, en la misma Diócesis/Localidad.** `asignar` y `entregar` rechazan una entrega cruzada **para todos los rols**, admin incluido, porque es una regla de la Campaña y no un permiso. Un Matrimonio comparte territorio, así que se compara el suyo.
 - **Mudar a quien tiene una imagen, o una imagen que alguien tiene**, se rechaza mientras la Asignación esté abierta: la entrega cruzada aparecería por la puerta de atrás. Primero se devuelve.
 - **El Dirigente Joven pasa a ser uno por Diócesis/Localidad.** Lee su Diócesis/Localidad, todas las Modalidades; escribe sólo `JOV` en ella. Las dos reglas se suman: `exigirModalidad` y la del territorio.
-- **Los Buzones compartidos se dan de baja** cuando entren las cuentas nuevas. Nada de lo cargado se pierde: las Asignaciones registradas por esos Usuarios siguen resolviendo, porque un Usuario de baja no se destruye.
-- **Invitar en tanda.** 53 invitaciones de a una, cada una con su Diócesis/Localidad, es una tarde de errores de tipeo. Se agrega una carga de invitaciones desde una lista (Gmail, Rol, Diócesis/Localidad), revisada antes de escribir como una planilla (ADR 0017). Cada Invitación sigue siendo la misma fila, con la misma regla de rango.
+- **Los Buzones compartidos se dan de baja en la migración**, y sus invitaciones pendientes se revocan: no tienen territorio, y el `check` no los admite activos. Nada de lo cargado se pierde: las Asignaciones registradas por esos Usuarios siguen resolviendo, porque un Usuario de baja no se destruye. Reactivar uno exige darle antes una Diócesis/Localidad.
+- **Invitar en tanda** (pendiente). 53 invitaciones de a una, cada una con su Diócesis/Localidad, es una tarde de errores de tipeo. Se agrega una carga de invitaciones desde una lista (Gmail, Rol, Diócesis/Localidad), revisada antes de escribir como una planilla (ADR 0017). Cada Invitación sigue siendo la misma fila, con la misma regla de rango.
 
 ## Consecuencias
 

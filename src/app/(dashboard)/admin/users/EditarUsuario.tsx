@@ -7,7 +7,8 @@ import Boton from "@/components/Boton";
 import Dialogo from "@/components/Dialogo";
 import Eleccion from "@/components/Eleccion";
 import Mensaje from "@/components/Mensaje";
-import { ROLE_LABELS } from "@/lib/permissions";
+import { ROLE_LABELS, llevaDiocesis } from "@/lib/permissions";
+import SelectorDeTerritorio from "@/modules/territorio/SelectorDeTerritorio";
 import type { Role } from "@/modules/user/user.schema";
 
 /**
@@ -36,11 +37,13 @@ export default function EditarUsuario({
   id,
   email,
   rolActual,
+  diocesisActual,
   rolesDisponibles,
 }: {
   id: string;
   email: string;
   rolActual: Role;
+  diocesisActual: string | null;
   /** What this Actor may hand out. Always includes `rolActual`. */
   rolesDisponibles: Role[];
 }) {
@@ -48,11 +51,12 @@ export default function EditarUsuario({
   const [pendiente, empezar] = useTransition();
 
   const [rol, setRol] = useState<Role>(rolActual);
+  const [diocesisLocalidadId, setDiocesisLocalidadId] = useState(diocesisActual);
   const [error, setError] = useState<string | null>(null);
 
   return (
     <Dialogo
-      titulo="Cambiar el rol"
+      titulo="Cambiar el rol o la Diócesis/Localidad"
       alCerrar={(cancelado) => {
         setError(null);
         // Only on a cancel, and this is where `cancelado` earns its keep. On a
@@ -62,6 +66,7 @@ export default function EditarUsuario({
         // claiming the change had not happened.
         if (!cancelado) return;
         setRol(rolActual);
+        setDiocesisLocalidadId(diocesisActual);
       }}
       disparador={(control) => (
         <Boton
@@ -100,6 +105,13 @@ export default function EditarUsuario({
               }))}
               alElegir={(valor) => setRol(valor as Role)}
             />
+
+            {llevaDiocesis(rol) && (
+              <SelectorDeTerritorio
+                value={diocesisLocalidadId}
+                onChange={setDiocesisLocalidadId}
+              />
+            )}
           </div>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -109,7 +121,11 @@ export default function EditarUsuario({
                 empezar(async () => {
                   setError(null);
 
-                  const resultado = await actualizarUsuarioAction(id, { rol });
+                  const resultado = await actualizarUsuarioAction(id, {
+                    rol,
+                    ...(llevaDiocesis(rol) &&
+                      diocesisLocalidadId && { diocesisLocalidadId }),
+                  });
 
                   if (!resultado.ok) {
                     setError(resultado.error);

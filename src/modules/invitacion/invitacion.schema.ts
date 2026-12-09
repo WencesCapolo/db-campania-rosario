@@ -5,9 +5,11 @@ import {
   timestamp,
   index,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 import { users, roleEnum } from "@/db/schema/users";
+import { diocesisLocalidad } from "@/modules/territorio/territorio.schema";
 // ↑ One-way import: invitacion → user. It knows nothing about invitations,
 //   which is what keeps Actor resolution free of a cycle.
 
@@ -47,6 +49,11 @@ export const invitacion = pgTable(
 
     rol: roleEnum("rol").notNull(),
 
+    /** Copied to the Usuario on acceptance — ADR 0018. */
+    diocesisLocalidadId: text("diocesis_localidad_id").references(
+      () => diocesisLocalidad.id
+    ),
+
     estado: invitacionEstadoEnum("estado").notNull().default("pendiente"),
 
     invitadaPorId: text("invitada_por_id")
@@ -79,6 +86,11 @@ export const invitacion = pgTable(
 
     // The pending-invitations screen filters by estado.
     index("invitacion_estado_idx").on(t.estado),
+
+    check(
+      "invitacion_diocesis_segun_rol",
+      sql`${t.estado} <> 'pendiente' or (${t.rol} in ('responsable_diocesano', 'dirigente_joven')) = (${t.diocesisLocalidadId} is not null)`
+    ),
   ]
 );
 

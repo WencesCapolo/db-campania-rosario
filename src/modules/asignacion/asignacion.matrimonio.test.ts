@@ -42,7 +42,7 @@ let parejaId: string;
 beforeEach(async () => {
   territorio = await crearTerritorioDePrueba();
 
-  responsable = await crearActor({ rol: "responsable_diocesano" });
+  responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
   peregrina = await crearPeregrinaDirecta({
     diocesisLocalidadId: territorio.villaMaria.id,

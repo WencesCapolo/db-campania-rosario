@@ -1,3 +1,4 @@
+import { exigirDiocesisVigente } from "@/modules/territorio/territorio.guardas";
 import { enNombreDe } from "@/db/unidad-de-trabajo";
 import { InvitacionRepository } from "./invitacion.repository";
 import type { InvitacionRow } from "./invitacion.schema";
@@ -41,6 +42,7 @@ export class InvitacionService {
       id: row.id,
       email: row.email,
       rol: row.rol,
+      diocesisLocalidadId: row.diocesisLocalidadId,
       estado: row.estado,
       invitadaPorId: row.invitadaPorId,
       usuarioId: row.usuarioId,
@@ -119,9 +121,13 @@ export class InvitacionService {
         throw new ConflictoError(`Ya hay una invitación pendiente para ${email}.`);
       }
 
+      const diocesisLocalidadId = input.diocesisLocalidadId ?? null;
+      if (diocesisLocalidadId) await exigirDiocesisVigente(diocesisLocalidadId);
+
       const row = await InvitacionRepository.create({
         email,
         rol: input.rol,
+        diocesisLocalidadId,
         invitadaPorId: actor.id,
       });
 
@@ -201,6 +207,7 @@ export class InvitacionService {
       await UserRepository.upsert({
         id: identidad.id,
         role: pendiente.rol,
+        diocesisLocalidadId: pendiente.diocesisLocalidadId,
         createdById: pendiente.invitadaPorId,
       });
 

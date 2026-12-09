@@ -7,7 +7,7 @@ A web-based digital inventory for the Campaña del Rosario. It replaces unorgani
 ## 2. Read these first
 
 - **`CONTEXT.md`** (repo root) — the domain glossary. It is authoritative for vocabulary. Use these exact terms in code, UI copy, and commit messages. Do not invent synonyms.
-- **`docs/adr/`** — twenty-one decisions that are hard to reverse; 0018 and 0021 are decided and not yet implemented. Read 0020 before adding a table or a write. Read 0001, 0003, 0011 and 0016 before changing authorization, user provisioning or how somebody enters, 0004 before touching charge of a Peregrina, 0005 before touching territory or Modalidad, 0006 before changing how the UI is tested, 0007 before touching a filter, a figure or an index, 0008 before touching pagination or a form's validation timing, 0009 before touching a colour, a typeface or a border, 0010 before touching who a Peregrina is in the charge *of*, 0012 before touching how a Peregrina is identified, 0013 and 0019 before touching a Código's número or a Fecha de consagración, 0014 before touching Extraviada or borrar — a Peregrina has no baja, 0015 before touching a dropdown, a picker or a list's search, and 0017 before touching a planilla — the Excel export or the import. There are no passwords: entering is a link sent to a Buzón, which is a function's shared address and not a person's (ADR 0011, 0016).
+- **`docs/adr/`** — twenty-one decisions that are hard to reverse; 0021 is decided and not yet implemented. Read 0020 before adding a table or a write. Read 0001, 0003, 0011, 0016 and 0018 before changing authorization, user provisioning or how somebody enters, 0004 before touching charge of a Peregrina, 0005 before touching territory or Modalidad, 0006 before changing how the UI is tested, 0007 before touching a filter, a figure or an index, 0008 before touching pagination or a form's validation timing, 0009 before touching a colour, a typeface or a border, 0010 before touching who a Peregrina is in the charge *of*, 0012 before touching how a Peregrina is identified, 0013 and 0019 before touching a Código's número or a Fecha de consagración, 0014 before touching Extraviada or borrar — a Peregrina has no baja, 0015 before touching a dropdown, a picker or a list's search, and 0017 before touching a planilla — the Excel export or the import. There are no passwords: entering is a link sent to the Usuario's own correo, or Google (ADR 0011, 0018).
 - **`docs/PRODUCTION-PLAN.md`** — current state, phases, and open questions.
 
 ## 3. Tech stack
@@ -42,22 +42,26 @@ That direction between Misionero and Peregrina **reversed** in issue 3 (ADR 0004
 
 ## 5. Access control
 
-Four rols, and since ADR 0016 **all four see the whole country**. What separates them is what they may *do*:
+Four rols. What separates them is what they may *do*, and since ADR 0018 also **where**:
 
-- `admin`, `asesor_nacional` — **configure**: Usuarios, Invitaciones, Territorio (`configura` in `src/lib/authorization/capacidades.ts`).
-- `responsable_diocesano` — **loads** Peregrinas of every Modalidad, Misioneros and Asignaciones. One Buzón shared by every Responsable Diocesano.
-- `dirigente_joven` — **loads** only `JOV` Peregrinas and their Asignaciones, and any Misionero. One Buzón shared by every dirigente.
+- `admin`, `asesor_nacional` — **configure**: Usuarios, Invitaciones, Territorio (`configura` in `src/lib/authorization/capacidades.ts`). They read and write the whole country.
+- `responsable_diocesano` — **loads** Peregrinas of every Modalidad, Misioneros and Asignaciones, **of one Diócesis/Localidad**. One personal account per Responsable.
+- `dirigente_joven` — **loads** only `JOV` Peregrinas and their Asignaciones, and Misioneros, **of one Diócesis/Localidad**. One personal account per dirigente.
 
-The two loading rols share a rank (`superaEnRango` in `src/db/schema/users.ts`, the one definition of rank): neither manages the other and neither invites anybody. Otherwise a Usuario may only create or manage Usuarios of a strictly lower rank — with one exception settled on 2026-07-25: an `admin` is a real person and may invite another admin, promote an existing Usuario to admin, and manage other admins — never their own row (`UserService` refuses a change of rol or a baja on yourself).
+The two loading rols carry a Diócesis/Localidad (`llevaDiocesis` in `src/lib/permissions.ts`; the `users_diocesis_segun_rol` and `invitacion_diocesis_segun_rol` checks hold it in the database), and the other two carry none. They share a rank (`superaEnRango` in `src/db/schema/users.ts`, the one definition of rank): neither manages the other and neither invites anybody. Otherwise a Usuario may only create or manage Usuarios of a strictly lower rank — with one exception settled on 2026-07-25: an `admin` is a real person and may invite another admin, promote an existing Usuario to admin, and manage other admins — never their own row (`UserService` refuses a change of rol or a baja on yourself).
 
-**The Modalidad bounds writes, never reads.** `exigirModalidad(actor, modalidad, operacion)` runs in every write on a Peregrina and every Asignación write — on an edit, against the Modalidad the image has *and* the one it is given. A Dirigente Joven reads every image and every figure. A screen does not offer what the service would refuse: write controls are gated with `cargaLaModalidad`, pickers that end in an entrega read `listParaEntregar`/`listDisponibles`, and client forms read the Actor's Modalidad from `useModalidadPropia()`.
+**The Diócesis/Localidad bounds reads and writes** (ADR 0018). A service reads a single record through a guard that calls `exigirDiocesis`, and a list through `acotarALaDiocesis`, which forces the territorial filter and refuses one for another Diócesis typed into the address. A write checks every Diócesis it touches — where the record is and where it is going. Moving an image, a Misionero or a Matrimonio to another Diócesis is refused while it has an open Asignación, for every rol.
+
+**Image and Tenedor share a Diócesis/Localidad.** `AsignacionService.asignar`, `entregar` and `corregir`, and a planilla's revisión, refuse an entrega across Diócesis **for every rol, admin included**: it is a rule of the Campaña, not a permission.
+
+**The Modalidad bounds writes, never reads.** `exigirModalidad(actor, modalidad, operacion)` runs in every write on a Peregrina and every Asignación write — on an edit, against the Modalidad the image has *and* the one it is given. A screen does not offer what the service would refuse: write controls are gated with `cargaLaModalidad`, pickers that end in an entrega read `listParaEntregar`/`listDisponibles` and keep only the images of the receiver's Diócesis, client forms read the Actor's Modalidad from `useModalidadPropia()`, and `SelectorDeTerritorio` fixes the Diócesis when the Actor has only one.
 
 Two rules hold everywhere (ADR 0001 and ADR 0003):
 
-- **Every service method takes an `Actor` first.** The Actor carries the rol the Modalidad and `configura` checks need. Where an operation has no Usuario behind it — seeds, migrations, cron — pass `ACTOR_DE_SISTEMA` so the intent is visible.
+- **Every service method takes an `Actor` first.** The Actor carries the rol and the Diócesis/Localidad the checks need. Where an operation has no Usuario behind it — seeds, migrations, cron — pass `ACTOR_DE_SISTEMA` so the intent is visible.
 - **A Usuario with no application-level record is unauthorized.** Never default an unknown authenticated user into a role — `users.role` has no default. Provisioning is invitation-only and hierarchy-respecting; nobody self-registers.
 
-There is no territorial scope: no repository read is bounded by the Actor, and no Usuario or Invitación carries a Diócesis/Localidad. Every selection list is the whole country. A territory is only ever a filter somebody chose. All of the live authorization is in `src/lib/authorization/capacidades.ts`.
+All of the live authorization is in `src/lib/authorization/capacidades.ts`.
 
 Misioneros are data entities. They have no credentials and never sign in.
 
@@ -94,7 +98,7 @@ The primary users are often older adults, entering records by hand. The forms ca
 - **A form tells somebody as they leave a field, not only on submit.** `useValidacionAlSalir(schema)` validates one field on blur against the same Zod schema the router parses, clears the message when the value changes, and renders through `Campo`'s `error` prop. Never write a second copy of a rule for the client (ADR 0008).
 - **Filters are one schema, and it lives in the address.** `filtrosDeInventarioSchema` (Estado, Modalidad, Tipo, tenencia, territorio, Región, Identificación) is shared by the tablero and every list; its territorial half is in `territorio.types` because the import chain runs one way. A territory in it is a filter somebody chose, never a boundary on what they may see. An unrecognised enum value is dropped, because that is a typo rather than an escalation.
 - **Counts are aggregate queries.** Never fetch rows to count them, and never derive a figure on the client: that is what the previous dashboard did, and it made every number a count of the page size.
-- **Errors:** throw typed domain errors from `src/lib/errors.ts`; routers map them with `aResultado`, which is the one translation from error to response. Log every authorization denial with `registrarDenegacion` — and never a person: a Buzón is shared by everybody doing one function.
+- **Errors:** throw typed domain errors from `src/lib/errors.ts`; routers map them with `aResultado`, which is the one translation from error to response. Log every authorization denial with `registrarDenegacion`.
 - **Tests:** any change to what a rol may write requires a test proving the write outside it is refused and leaves the record intact — `src/lib/authorization/capacidades.test.ts`. The negative half is the test. This is the one suite that must never be skipped.
 
 ## 8. Notes for agents

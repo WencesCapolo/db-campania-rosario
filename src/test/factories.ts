@@ -81,9 +81,12 @@ export async function crearIdentidad(
  */
 export async function crearActor(opts: {
   rol: Role;
+  /** Required by the database for the two rols that load records (ADR 0018). */
+  diocesisLocalidadId?: string;
   email?: string;
   sinIdentidad?: boolean;
 }): Promise<CurrentUser> {
+  const diocesisLocalidadId = opts.diocesisLocalidadId ?? null;
   const id = nuevoIdDeIdentidad();
   const email = (
     opts.email ?? `usuario-de-prueba-${siguiente()}@ejemplo.test`
@@ -93,9 +96,9 @@ export async function crearActor(opts: {
     await db.insert(identidades).values({ id, email, name: null });
   }
 
-  await db.insert(users).values({ id, role: opts.rol });
+  await db.insert(users).values({ id, role: opts.rol, diocesisLocalidadId });
 
-  return { id, role: opts.rol, email, displayName: null };
+  return { id, role: opts.rol, diocesisLocalidadId, email, displayName: null };
 }
 
 /**

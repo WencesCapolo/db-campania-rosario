@@ -100,6 +100,13 @@ export type TenedorDTO =
   | { tipo: "persona"; persona: MisioneroDTO }
   | { tipo: "matrimonio"; matrimonio: MatrimonioDTO };
 
+/** A couple's territory is spouse A's (ADR 0010). */
+export function diocesisDeTenedor(t: TenedorDTO): string {
+  return t.tipo === "persona"
+    ? t.persona.diocesisLocalidad.id
+    : t.matrimonio.misioneroA.diocesisLocalidad.id;
+}
+
 // ── Inputs ────────────────────────────────────────────────────────────────────
 
 const nombrePersona = (campo: string) =>

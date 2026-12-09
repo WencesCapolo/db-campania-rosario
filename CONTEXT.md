@@ -26,15 +26,15 @@ A person who signs in. Every Usuario holds exactly one Rol. Distinct from a Misi
 _Avoid_: Cuenta, Miembro
 
 **Actor**:
-The authenticated Usuario on whose behalf an operation runs — their Rol, which decides what they may change. Every Rol sees the whole country (ADR 0016).
+The authenticated Usuario on whose behalf an operation runs — their Rol, which decides what they may change, and for the two Rols that load records their Diócesis/Localidad, which bounds what they may read and write (ADR 0018).
 _Avoid_: Session, Current user
 
 **Buzón**:
-The email address a Usuario enters by. For the two Rols that load records it belongs to a **function** rather than to a person: one Buzón shared by every Responsable Diocesano, one by every Dirigente Joven (ADR 0016). Handing it on is changing the mailbox's own password. Entering means receiving a link in that mailbox, so the Buzón is the credential and not merely a name.
-_Avoid_: Cuenta, Mail personal, Usuario
+The email address a Usuario enters by — since ADR 0018 the person's own, a Gmail as often as not. It was a function's shared mailbox under ADR 0016; those were given de baja. Entering means receiving a link in it, or Google, so the Buzón is the credential and not merely a name.
+_Avoid_: Cuenta, Usuario
 
 **Invitación**:
-The record that brings a Usuario into existence: a Buzón, a Rol, and who issued it. Nobody self-registers and nothing expires — a mistaken one is revocada. The invited Rol is strictly below the inviter's (ADR 0003); no Rol carries a territory (ADR 0016).
+The record that brings a Usuario into existence: a Buzón, a Rol, the Diócesis/Localidad for a Rol that loads records, and who issued it. Nobody self-registers and nothing expires — a mistaken one is revocada. The invited Rol is strictly below the inviter's (ADR 0003, 0018).
 _Avoid_: Alta, Registro, Solicitud
 
 **Enlace de invitación**:
@@ -42,7 +42,7 @@ The address the inviter copies and sends by whatever they already use to reach t
 _Avoid_: Enlace de entrar, Enlace mágico, Token
 
 **Rol**:
-One of four: `admin`, `asesor_nacional`, `responsable_diocesano`, `dirigente_joven`. All four see the whole country. The first two **configure** — Usuarios, Invitaciones, Territorio; the last two **load** — Peregrinas, Misioneros, Asignaciones — and share a rank, so neither manages the other and neither invites anybody. A Usuario may only create and manage Usuarios of a strictly lower rank (ADR 0016).
+One of four: `admin`, `asesor_nacional`, `responsable_diocesano`, `dirigente_joven`. The first two **configure** — Usuarios, Invitaciones, Territorio — and see the whole country; the last two **load** — Peregrinas, Misioneros, Asignaciones — each in one Diócesis/Localidad, and share a rank, so neither manages the other and neither invites anybody. A Usuario may only create and manage Usuarios of a strictly lower rank (ADR 0016, 0018).
 _Avoid_: Referente Local (gone since ADR 0016)
 
 **Asesor Nacional**:
@@ -50,11 +50,11 @@ A Usuario who configures the system and invites the Responsables Diocesanos and 
 _Avoid_: Admin (that is a separate, higher Rol)
 
 **Responsable Diocesano**:
-The shared Buzón of every Responsable Diocesano in the country. Loads Peregrinas of every Modalidad, Misioneros and Asignaciones anywhere; configures nothing. The name is the people's, not a scope: it is not bounded by a Diócesis.
+One person's account, bound to one Diócesis/Localidad: reads and loads Peregrinas of every Modalidad, Misioneros and Asignaciones there and nowhere else; configures nothing (ADR 0018).
 _Avoid_: Zone manager, Encargado diocesano
 
 **Dirigente Joven**:
-The shared Buzón of every dirigente of the Campaña joven. Sees everything, like any Rol, and **writes only `JOV` Peregrinas** — and the Asignaciones of those. Loads and edits any Misionero, because a Misionero has no Modalidad (ADR 0016).
+One dirigente's account, bound to one Diócesis/Localidad: reads every image there, and **writes only `JOV` Peregrinas** — and the Asignaciones of those — and Misioneros, because a Misionero has no Modalidad (ADR 0016, 0018).
 _Avoid_: Dirigente (alone), Referente
 
 **Misionero**:
@@ -115,9 +115,9 @@ The place where a Peregrina is venerated — a santuario, ermita, or parroquia, 
 _Avoid_: Ubicación, Sede
 
 **Asignación**:
-A period during which one Tenedor — a Misionero or a Matrimonio — had charge of one Peregrina. Closed when the Peregrina is returned or handed on. Recorded with the Usuario each end was registered by, and never presented as a person: a Buzón is shared by everybody doing one function, so the record cannot answer *who*. Since ADR 0016 no Rol carries a territory, so it no longer answers *where* either.
+A period during which one Tenedor — a Misionero or a Matrimonio — had charge of one Peregrina. Closed when the Peregrina is returned or handed on. Image and Tenedor are always of the same Diócesis/Localidad (ADR 0018). Recorded with the Usuario each end was registered by: since ADR 0018 that is a person, and before it a shared Buzón that could not answer *who*.
 A mistaken one is **corregida**, never deleted — an edit that stamps `corregidaAt`, so a typo does not become permanent history and the correction does not become invisible history.
-_Avoid_: Ubicación, Préstamo; "registrada por" followed by a person's name
+_Avoid_: Ubicación, Préstamo
 
 **Tenencia actual**:
 The single open Asignación for a Peregrina — the Tenedor responsible for it right now, whether that is one Misionero or a Matrimonio. A Peregrina has at most one, and no Asignación is ever overwritten: handing an image on closes one period and opens another.

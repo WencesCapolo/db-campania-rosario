@@ -7,6 +7,7 @@ import {
   getUsersAction,
 } from "@/modules/user/user.router";
 import { getInvitacionesPendientesAction } from "@/modules/invitacion/invitacion.router";
+import { getDiocesisLocalidadesAction } from "@/modules/territorio/territorio.router";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { administraRol, rolesAsignables } from "@/lib/authorization/capacidades";
 import { configura } from "@/lib/authorization/capacidades";
@@ -106,13 +107,15 @@ export default async function UsuariosPage({
     buscar: primero(params.buscar) ?? "",
   });
 
-  const [usuarios, pendientes, huerfanas] = await Promise.all([
+  const [usuarios, pendientes, huerfanas, diocesis] = await Promise.all([
     getUsersAction({ incluirBajas: true }),
     getInvitacionesPendientesAction(),
     configura(actor.role)
       ? getIdentidadesSinUsuarioAction()
       : Promise.resolve([]),
+    getDiocesisLocalidadesAction(),
   ]);
+  const nombreDeDiocesis = new Map(diocesis.map((d) => [d.id, d.nombre]));
 
   const asignables = rolesAsignables(actor.role);
 
@@ -167,6 +170,7 @@ export default async function UsuariosPage({
           id={u.id}
           email={u.email}
           rolActual={u.role}
+          diocesisActual={u.diocesisLocalidad?.id ?? null}
           rolesDisponibles={asignables}
         />
 
@@ -287,6 +291,13 @@ export default async function UsuariosPage({
                 {filas.map((f) => {
                   const rol =
                     f.tipo === "usuario" ? f.usuario.role : f.invitacion.rol;
+                  const lugarId =
+                    f.tipo === "usuario"
+                      ? f.usuario.diocesisLocalidad?.id
+                      : f.invitacion.diocesisLocalidadId;
+                  const rolYLugar = lugarId
+                    ? `${ROLE_LABELS[rol]} · ${nombreDeDiocesis.get(lugarId) ?? ""}`
+                    : ROLE_LABELS[rol];
                   const botones = acciones(f);
 
                   return (
@@ -308,7 +319,7 @@ export default async function UsuariosPage({
                       >
                         <Persona fila={f} />
                         <span className="mt-1 block text-tinta-suave md:hidden">
-                          {ROLE_LABELS[rol]}
+                          {rolYLugar}
                         </span>
                         <span className="mt-2 block sm:hidden">
                           <Estado fila={f} />
@@ -318,7 +329,7 @@ export default async function UsuariosPage({
                         )}
                       </th>
                       <td className={`${CELDA} max-md:hidden`}>
-                        {ROLE_LABELS[rol]}
+                        {rolYLugar}
                       </td>
                       <td className={`${CELDA} max-sm:hidden`}>
                         <Estado fila={f} />

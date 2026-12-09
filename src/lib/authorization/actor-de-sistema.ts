@@ -20,6 +20,7 @@ export const ID_ACTOR_DE_SISTEMA = "sistema";
 export const ACTOR_DE_SISTEMA: CurrentUser = {
   id: ID_ACTOR_DE_SISTEMA,
   role: "admin",
+  diocesisLocalidadId: null,
   email: "sistema@campania.local",
   displayName: "Sistema",
 };

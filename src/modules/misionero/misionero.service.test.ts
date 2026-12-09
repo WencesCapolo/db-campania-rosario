@@ -17,7 +17,7 @@ let asesor: CurrentUser;
 
 beforeEach(async () => {
   territorio = await crearTerritorioDePrueba();
-  actor = await crearActor({ rol: "responsable_diocesano" });
+  actor = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
   asesor = await crearActor({ rol: "asesor_nacional" });
 });
 
@@ -32,7 +32,7 @@ const juan = {
 
 describe("el territorio de un Misionero", () => {
   it("se elige una vez, y la Provincia y la Región salen de esa Diócesis", async () => {
-    const creado = await MisioneroService.create(actor, {
+    const creado = await MisioneroService.create(asesor, {
       ...juan,
       diocesisLocalidadId: territorio.rioCuarto.id,
     });

@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { asignarAction, entregarAction } from "./asignacion.router";
 import { createPeregrinaAction } from "@/modules/peregrina/peregrina.router";
-import SelectorDeTerritorio from "@/modules/territorio/SelectorDeTerritorio";
 import CamposDePeregrinaForm, {
   useCamposDePeregrina,
   type Rotulacion,
@@ -51,7 +50,10 @@ export default function EntregarImagen({
   tenedor: Tenedor;
   /** Cómo se llama quien la recibe, para la frase de confirmación. */
   nombre: string;
-  /** El territorio que trae puesto el alta de una imagen nueva. */
+  /**
+   * La de quien la recibe: la imagen tiene que ser de la misma (ADR 0018), así
+   * que es la de las que se ofrecen y la del alta de una nueva.
+   */
   diocesisLocalidadId: string;
   peregrinas: PeregrinaDTO[];
   etiqueta?: string;
@@ -126,13 +128,13 @@ export function FormularioDeEntrega({
 
   const [rotulacion, setRotulacion] = useState<Rotulacion>("nueva");
   const campos = useCamposDePeregrina();
-  const [diocesisLocalidadId, setDiocesisLocalidadId] = useState<string | null>(
-    territorioDeQuienRecibe,
-  );
-
   const peregrinas = [
     ...creadas,
-    ...deLaFicha.filter((p) => !creadas.some((c) => c.id === p.id)),
+    ...deLaFicha.filter(
+      (p) =>
+        p.diocesisLocalidad.id === territorioDeQuienRecibe &&
+        !creadas.some((c) => c.id === p.id),
+    ),
   ];
   const peregrina = peregrinas.find((p) => p.id === peregrinaId);
   // La imagen está afuera: confirmar cierra ese período y abre el siguiente.
@@ -142,15 +144,11 @@ export function FormularioDeEntrega({
     setError(null);
     const datos = campos.paraAlta(rotulacion);
     if (!datos) return;
-    if (!diocesisLocalidadId) {
-      setError("Elegí una Diócesis/Localidad.");
-      return;
-    }
 
     startTransition(async () => {
       const resultado = await createPeregrinaAction({
         ...datos,
-        diocesisLocalidadId,
+        diocesisLocalidadId: territorioDeQuienRecibe,
       });
       if (!resultado.ok) {
         setError(resultado.error);
@@ -226,11 +224,6 @@ export function FormularioDeEntrega({
         />
 
         <CamposDePeregrinaForm campos={campos} rotulacion={rotulacion} />
-
-        <SelectorDeTerritorio
-          value={diocesisLocalidadId}
-          onChange={setDiocesisLocalidadId}
-        />
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <Boton type="submit" disabled={pendiente}>

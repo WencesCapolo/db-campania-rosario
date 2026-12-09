@@ -3,21 +3,23 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { invitarAction } from "@/modules/invitacion/invitacion.router";
-import { invitarSchema } from "@/modules/invitacion/invitacion.types";
+import { camposDeInvitacionSchema } from "@/modules/invitacion/invitacion.types";
 import { useValidacionAlSalir } from "@/lib/validacion-al-salir";
 import Boton from "@/components/Boton";
 import Campo from "@/components/Campo";
 import Eleccion from "@/components/Eleccion";
 import Mensaje from "@/components/Mensaje";
-import { ROLE_LABELS } from "@/lib/permissions";
+import { ROLE_LABELS, llevaDiocesis } from "@/lib/permissions";
+import SelectorDeTerritorio from "@/modules/territorio/SelectorDeTerritorio";
 import type { Role } from "@/modules/user/user.schema";
 
 /**
  * Invitar a alguien — user stories 7 through 11.
  *
  * The rol list is the one the Actor may actually hand out, resolved on the
- * server, so the form cannot offer an escalation the service would refuse. There
- * is no territory to choose: every rol covers the country (ADR 0016).
+ * server, so the form cannot offer an escalation the service would refuse. The
+ * two rols that load records are asked for their Diócesis/Localidad (ADR 0018);
+ * the other two cover the country and are not.
  *
  * On the primitives, and one thing that was wrong is fixed rather than restyled:
  * the failure and the confirmation were both `text-neutral-900` paragraphs, so
@@ -37,13 +39,14 @@ export default function InvitarForm({
   const [rol, setRol] = useState<Role>(
     rolesDisponibles[rolesDisponibles.length - 1] ?? "dirigente_joven",
   );
+  const [diocesisLocalidadId, setDiocesisLocalidadId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [invitado, setInvitado] = useState<string | null>(null);
 
   // An email typed wrong is the failure this form is most likely to produce, and
   // "Escribí un email válido" after pressing Invitar is a round trip for a missing
   // dot. Checked as the field is left, against the schema the router parses.
-  const validacion = useValidacionAlSalir(invitarSchema);
+  const validacion = useValidacionAlSalir(camposDeInvitacionSchema);
 
   function enviar(evento: React.FormEvent) {
     evento.preventDefault();
@@ -51,7 +54,11 @@ export default function InvitarForm({
     setInvitado(null);
 
     iniciar(async () => {
-      const resultado = await invitarAction({ email, rol });
+      const resultado = await invitarAction({
+        email,
+        rol,
+        ...(llevaDiocesis(rol) && diocesisLocalidadId && { diocesisLocalidadId }),
+      });
 
       if (!resultado.ok) {
         setError(resultado.error);
@@ -82,22 +89,8 @@ export default function InvitarForm({
         </Mensaje>
       )}
 
-      {/* Historia 48. El Buzón es la dirección de un territorio y no la de una
-          persona: es lo que se traspasa cambiándole la contraseña al correo el día
-          que quien la sostiene deja la tarea. Invitar el Gmail personal de alguien
-          ata el acceso a esa persona, y eso se descubre cuando ya se fue. El aviso
-          va antes del campo porque después del campo llega tarde. */}
-      <Mensaje tono="neutro">
-        <p>
-          Escribí el <strong>Buzón</strong> del territorio: la dirección de
-          correo de la Diócesis o de la Localidad, no el correo personal de la
-          persona. El acceso queda atado al Buzón, y se traspasa cambiándole la
-          contraseña a ese correo.
-        </p>
-      </Mensaje>
-
       <Campo
-        etiqueta="Correo del Buzón"
+        etiqueta="Correo"
         ayuda="Ahí va a llegarle el enlace para entrar. No hay contraseñas: nadie se registra por su cuenta."
         type="email"
         autoComplete="email"
@@ -120,6 +113,10 @@ export default function InvitarForm({
         }))}
         alElegir={(valor) => setRol(valor as Role)}
       />
+
+      {llevaDiocesis(rol) && (
+        <SelectorDeTerritorio value={diocesisLocalidadId} onChange={setDiocesisLocalidadId} />
+      )}
 
       <Boton type="submit" anchoCompleto disabled={enviando}>
         {enviando ? "Invitando…" : "Invitar"}

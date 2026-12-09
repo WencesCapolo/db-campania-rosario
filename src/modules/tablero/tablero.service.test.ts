@@ -49,7 +49,7 @@ let peregrinas: {
 beforeEach(async () => {
   territorio = await crearTerritorioDePrueba();
 
-  responsable = await crearActor({ rol: "responsable_diocesano" });
+  responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
   asesor = await crearActor({ rol: "asesor_nacional" });
 
   const m1 = await crearMisioneroDirecto({

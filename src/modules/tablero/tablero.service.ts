@@ -2,6 +2,7 @@ import type { CurrentUser } from "@/modules/user/user.types";
 import { PeregrinaRepository } from "@/modules/peregrina/peregrina.repository";
 import type { FiltrosDeInventario } from "@/modules/peregrina/peregrina.types";
 import type { TableroDTO } from "./tablero.types";
+import { acotarALaDiocesis } from "@/lib/authorization/capacidades";
 
 /**
  * TableroService — the figures, and nothing else.
@@ -19,14 +20,15 @@ import type { TableroDTO } from "./tablero.types";
  * the exact failure the previous dashboard had.
  *
  * Every figure below is computed from the same filters, so no two figures on one
- * screen can have been asked different questions. Every rol sees the whole
- * country (ADR 0016), so the Actor does not change the answer.
+ * screen can have been asked different questions. A rol that loads records sees
+ * the figures of its Diócesis/Localidad (ADR 0018); the others, the country.
  */
 export class TableroService {
   static async resumen(
     actor: CurrentUser,
     filtros: FiltrosDeInventario = {}
   ): Promise<TableroDTO> {
+    filtros = acotarALaDiocesis(actor, filtros, "TableroService.resumen");
     const [
       totalPeregrinas,
       sinTenencia,

@@ -18,7 +18,7 @@ import {
   tenedorDeDTO,
 } from "@/lib/tenedor-en-pantalla";
 import { opcionDePeregrina } from "@/modules/peregrina/OpcionDePeregrina";
-import { valorDeTenedor } from "@/modules/misionero/matrimonio.types";
+import { diocesisDeTenedor, valorDeTenedor } from "@/modules/misionero/matrimonio.types";
 import type { TenedorDTO } from "@/modules/misionero/matrimonio.types";
 import type { PeregrinaDTO } from "@/modules/peregrina/peregrina.types";
 
@@ -94,7 +94,11 @@ export default function FlujoDeAsignacion({
   const elegido = tenedores.find(
     (t) => valorDeTenedor(tenedorDeDTO(t)) === valor,
   );
-  const peregrina = peregrinas.find((p) => p.id === peregrinaId);
+  // Sólo las de la Diócesis/Localidad de quien la recibe (ADR 0018).
+  const delTenedor = elegido
+    ? peregrinas.filter((p) => p.diocesisLocalidad.id === diocesisDeTenedor(elegido))
+    : [];
+  const peregrina = delTenedor.find((p) => p.id === peregrinaId);
   // The image is out. Confirming closes that period and opens the next one.
   const tenencia = peregrina?.tenenciaActual ?? null;
 
@@ -217,7 +221,7 @@ export default function FlujoDeAsignacion({
             placeholder="JOV 0012"
             mono
             value={peregrinaId}
-            opciones={peregrinas.map((p) => opcionDePeregrina(p))}
+            opciones={delTenedor.map((p) => opcionDePeregrina(p))}
             alElegir={setPeregrinaId}
             sinCoincidencias={(b) =>
               `Ninguna Peregrina coincide con «${b}». Revisá lo que escribiste, o registrala desde «Registrar una Peregrina».`

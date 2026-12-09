@@ -47,7 +47,7 @@ describe("resolver el Actor de una identidad autenticada — historia 12", () =>
 
   it("distingue los motivos, porque mandan a personas distintas", async () => {
     const desconocida = await crearIdentidad();
-    const deBaja = await crearActor({ rol: "responsable_diocesano" });
+    const deBaja = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
     await UserService.darDeBaja(asesor, deBaja.id);
 
     expect(await UserService.motivoDeRefusa(desconocida.id)).toBe("sin-usuario");
@@ -67,7 +67,7 @@ describe("resolver el Actor de una identidad autenticada — historia 12", () =>
 
 describe("dar de baja un Usuario — historia 15", () => {
   it("le quita el acceso", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano" });
+    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
     await UserService.darDeBaja(asesor, responsable.id);
 
@@ -80,7 +80,7 @@ describe("dar de baja un Usuario — historia 15", () => {
   });
 
   it("y deja intactas sus atribuciones anteriores", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano" });
+    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
     const registrada = await PeregrinaService.create(responsable, {
       tipo: "peregrina",
       modalidad: "JOV",
@@ -95,7 +95,7 @@ describe("dar de baja un Usuario — historia 15", () => {
   });
 
   it("no se puede dar de baja dos veces", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano" });
+    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
     await UserService.darDeBaja(asesor, responsable.id);
 
@@ -111,7 +111,7 @@ describe("dar de baja un Usuario — historia 15", () => {
   });
 
   it("una reactivación devuelve el acceso", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano" });
+    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
     await UserService.darDeBaja(asesor, responsable.id);
     await UserService.reactivar(asesor, responsable.id);
@@ -128,16 +128,17 @@ describe("dar de baja un Usuario — historia 15", () => {
 describe("el rango acota la administración de Usuarios", () => {
 
   it("un Asesor Nacional cambia el rol de quien carga — historia 16", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano" });
+    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
     const actualizado = await UserService.actualizar(asesor, responsable.id, {
       rol: "dirigente_joven",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     expect(actualizado.role).toBe("dirigente_joven");
   });
   it("un Asesor Nacional NO puede ascender a nadie a su propio rango", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano" });
+    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
     // Estrictamente inferior significa estrictamente: si un Asesor Nacional
     // pudiera nombrar Asesores Nacionales, el rango dejaría de acotar nada.
@@ -151,6 +152,7 @@ describe("los emails salen de neon_auth, no de un guión", () => {
   it("la lista de Usuarios trae el email real de cada uno", async () => {
     const responsable = await crearActor({
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
       email: "responsable.villamaria@ejemplo.test",
     });
 
@@ -163,6 +165,7 @@ describe("los emails salen de neon_auth, no de un guión", () => {
   it("marca al Usuario cuya identidad ya no existe en el proveedor — ADR 0002", async () => {
     const huerfano = await crearActor({
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
       sinIdentidad: true,
     });
 
@@ -184,7 +187,7 @@ describe("los emails salen de neon_auth, no de un guión", () => {
   });
 
   it("sólo un rol nacional ve esa advertencia", async () => {
-    const diocesano = await crearActor({ rol: "responsable_diocesano" });
+    const diocesano = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
     await expect(
       UserService.listarIdentidadesSinUsuario(diocesano)
@@ -194,7 +197,7 @@ describe("los emails salen de neon_auth, no de un guión", () => {
 
 describe("un Usuario dado de baja sale de las listas", () => {
   it("no aparece salvo que se lo pida explícitamente", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano" });
+    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
     await UserService.darDeBaja(asesor, responsable.id);
 
     const activos = await UserService.listarUsuarios(asesor);
@@ -207,7 +210,7 @@ describe("un Usuario dado de baja sale de las listas", () => {
   });
 
   it("y sigue habiendo una fila detrás de sus registros", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano" });
+    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
     const registrada = await crearPeregrinaDirecta({
       diocesisLocalidadId: territorio.villaMaria.id,
       createdById: responsable.id,

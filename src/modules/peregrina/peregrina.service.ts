@@ -17,6 +17,8 @@ import type { Modalidad } from "./peregrina.schema";
 import { exigirDiocesisVigente } from "@/modules/territorio/territorio.guardas";
 import { mapearDiocesisLocalidad } from "@/modules/territorio/territorio.reference";
 import {
+  acotarALaDiocesis,
+  exigirDiocesis,
   exigirModalidad,
   modalidadPropia,
 } from "@/lib/authorization/capacidades";
@@ -38,9 +40,9 @@ import {
  *
  * Responsibility: business logic for peregrina entities.
  *
- * Every method takes the Actor first — ADR 0001. Every rol reads the whole
- * country (ADR 0016); what the Actor's rol bounds is which Modalidades it may
- * write, and `exigirModalidad` checks that on every write.
+ * Every method takes the Actor first — ADR 0001. A rol that loads records reads
+ * and writes only its Diócesis/Localidad (ADR 0018), and `exigirModalidad`
+ * bounds which Modalidades it writes (ADR 0016).
  */
 export class PeregrinaService {
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -71,12 +73,15 @@ export class PeregrinaService {
     };
   }
 
-  /** The row, or a refusal that says it does not exist. */
+  /** The row, if it exists and is in the Actor's Diócesis/Localidad. */
   private static async exigirExistente(
-    id: string
+    actor: CurrentUser,
+    id: string,
+    operacion: string
   ): Promise<PeregrinaConTerritorio> {
     const row = await PeregrinaRepository.findById(id);
     if (!row) throw new NoEncontradoError("No existe esa Peregrina.");
+    exigirDiocesis(actor, row.peregrina.diocesisLocalidadId, operacion);
     return row;
   }
 
@@ -109,7 +114,7 @@ export class PeregrinaService {
     actor: CurrentUser,
     id: string
   ): Promise<PeregrinaDTO> {
-    const row = await PeregrinaService.exigirExistente(id);
+    const row = await PeregrinaService.exigirExistente(actor, id, "PeregrinaService.getById");
     return PeregrinaService.toDTO(row);
   }
 
@@ -124,7 +129,9 @@ export class PeregrinaService {
     actor: CurrentUser,
     filtros: FiltrosDeInventario
   ): Promise<PeregrinaDTO[]> {
-    const rows = await PeregrinaRepository.findFiltradas(filtros);
+    const rows = await PeregrinaRepository.findFiltradas(
+      acotarALaDiocesis(actor, filtros, "PeregrinaService.listFiltradas")
+    );
     return rows.map(PeregrinaService.toDTO);
   }
 
@@ -146,6 +153,7 @@ export class PeregrinaService {
     filtros: FiltrosDeInventario,
     pagina = 1
   ): Promise<Pagina<PeregrinaDTO>> {
+    filtros = acotarALaDiocesis(actor, filtros, "PeregrinaService.listPagina");
     const total = await PeregrinaRepository.contarTotal(filtros);
     const actual = paginaExistente(pagina, cantidadDePaginas(total));
 
@@ -171,6 +179,7 @@ export class PeregrinaService {
       const operacion = "PeregrinaService.create";
 
       const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
+      exigirDiocesis(actor, input.diocesisLocalidadId, operacion);
 
       exigirModalidad(actor, input.modalidad, operacion);
 
@@ -229,7 +238,7 @@ export class PeregrinaService {
     return enNombreDe(actor, async () => {
       const operacion = "PeregrinaService.generarCodigo";
 
-      const actual = await PeregrinaService.exigirExistente(id);
+      const actual = await PeregrinaService.exigirExistente(actor, id, operacion);
       exigirModalidad(actor, actual.peregrina.modalidad, operacion);
       if (actual.peregrina.codigo !== null) {
         throw new ConflictoError(
@@ -331,7 +340,7 @@ export class PeregrinaService {
     return enNombreDe(actor, async () => {
       const operacion = "PeregrinaService.update";
 
-      const actual = await PeregrinaService.exigirExistente(id);
+      const actual = await PeregrinaService.exigirExistente(actor, id, operacion);
 
       // Both ends: the Modalidad the image has, and the one it is being given
       // (ADR 0016).
@@ -345,6 +354,15 @@ export class PeregrinaService {
         input.diocesisLocalidadId !== undefined &&
         input.diocesisLocalidadId !== actual.peregrina.diocesisLocalidadId
       ) {
+        exigirDiocesis(actor, input.diocesisLocalidadId, operacion);
+        // Image and Tenedor share a Diócesis/Localidad (ADR 0018); moving one
+        // that somebody has would split them.
+        if (actual.tenedorActual !== null) {
+          throw new ConflictoError(
+            "Esa Peregrina la tiene alguien. Registrá la devolución antes de " +
+              "pasarla a otra Diócesis/Localidad."
+          );
+        }
         const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
         provincia = territorio.provincia;
       }
@@ -414,7 +432,7 @@ export class PeregrinaService {
     return enNombreDe(actor, async () => {
       const operacion = "PeregrinaService.borrar";
 
-      const actual = await PeregrinaService.exigirExistente(id);
+      const actual = await PeregrinaService.exigirExistente(actor, id, operacion);
       exigirModalidad(actor, actual.peregrina.modalidad, operacion);
 
       if (!(await PeregrinaRepository.borrar(id))) {

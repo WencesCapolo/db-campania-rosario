@@ -172,11 +172,7 @@ describe("EntregarImagen", () => {
     await expect
       .element(pantalla.getByRole("heading", { name: "Registrar una Peregrina" }))
       .toBeVisible();
-    // El territorio viene puesto: el selector carga y queda en Villa María.
-    await expect
-      .element(pantalla.getByRole("combobox", { name: /Diócesis/ }))
-      .toHaveTextContent(VILLA_MARIA.nombre);
-
+    // Sin selector: la imagen nueva es de la Diócesis de quien la recibe.
     await pantalla.getByRole("button", { name: "Guardar y elegirla" }).click();
 
     expect(createPeregrinaAction).toHaveBeenCalledWith(
@@ -221,8 +217,8 @@ describe("EntregarImagen", () => {
       .getByRole("button", { name: "No está en la lista: registrar una nueva" })
       .click();
     await expect
-      .element(pantalla.getByRole("combobox", { name: /Diócesis/ }))
-      .toHaveTextContent(VILLA_MARIA.nombre);
+      .element(pantalla.getByRole("heading", { name: "Registrar una Peregrina" }))
+      .toBeVisible();
     expect(await violacionesDeAxe(pantalla.container)).toEqual([]);
   });
 });

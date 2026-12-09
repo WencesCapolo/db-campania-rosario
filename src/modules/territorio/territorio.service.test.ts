@@ -137,7 +137,7 @@ describe("autorización de escritura", () => {
   });
 
   it("un Dirigente Joven NO puede crear una Diócesis/Localidad", async () => {
-    const dirigente = await crearActor({ rol: "dirigente_joven" });
+    const dirigente = await crearActor({ rol: "dirigente_joven", diocesisLocalidadId: territorio.villaMaria.id });
 
     await expect(
       TerritorioService.crearDiocesisLocalidad(dirigente, {
@@ -149,7 +149,7 @@ describe("autorización de escritura", () => {
   });
 
   it("un Responsable Diocesano NO puede renombrar ni dar de baja un territorio", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano" });
+    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
     await expect(
       TerritorioService.editarDiocesisLocalidad(responsable, {

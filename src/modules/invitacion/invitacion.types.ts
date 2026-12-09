@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { roleEnum } from "@/db/schema/users";
+import { conDiocesisSegunRol, rolSchema } from "@/modules/user/user.types";
 import type { Role } from "@/modules/user/user.schema";
 import type { InvitacionEstado } from "./invitacion.schema";
 
@@ -11,6 +11,7 @@ export interface InvitacionDTO {
   id: string;
   email: string;
   rol: Role;
+  diocesisLocalidadId: string | null;
   estado: InvitacionEstado;
   invitadaPorId: string;
   usuarioId: string | null;
@@ -27,7 +28,8 @@ export interface InvitacionDTO {
  * "Maria@Ejemplo.com " and "maria@ejemplo.com" have to be the same string
  * before either side of the comparison is stored.
  */
-export const invitarSchema = z.object({
+/** Field by field, for the form's blur validation (ADR 0008). */
+export const camposDeInvitacionSchema = z.object({
   email: z
     .string()
     .trim()
@@ -35,10 +37,14 @@ export const invitarSchema = z.object({
     .min(1, "El email es obligatorio.")
     .pipe(z.email("Escribí un email válido.")),
 
-  rol: z.enum(roleEnum.enumValues, { message: "Elegí un rol válido." }),
+  rol: rolSchema,
+
+  diocesisLocalidadId: z.string().min(1).optional(),
 });
 
-export type InvitarInput = z.infer<typeof invitarSchema>;
+export const invitarSchema = conDiocesisSegunRol(camposDeInvitacionSchema);
+
+export type InvitarInput = z.input<typeof invitarSchema>;
 
 /** The Neon Auth identity of whoever just signed in. */
 export interface Identidad {

@@ -27,7 +27,7 @@ let responsable: CurrentUser;
 
 beforeEach(async () => {
   territorio = await crearTerritorioDePrueba();
-  responsable = await crearActor({ rol: "responsable_diocesano" });
+  responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 });
 
 type Fila = Partial<Record<ColumnaDeImportacion, string | number | Date>>;
@@ -275,7 +275,7 @@ describe("importar", () => {
     const libre = await PeregrinaService.create(responsable, {
       tipo: "peregrina",
       modalidad: "FAM",
-      diocesisLocalidadId: territorio.zapala.id,
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     const totales = await PlanillaService.importar(
@@ -391,7 +391,7 @@ describe("exportar", () => {
     await PeregrinaService.create(responsable, {
       tipo: "peregrina",
       modalidad: "FAM",
-      diocesisLocalidadId: territorio.zapala.id,
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     const libro = await leer(

@@ -19,11 +19,11 @@ import type { CurrentUser } from "@/modules/user/user.types";
 import { NoAutorizadoError } from "@/lib/errors";
 
 /**
- * ADR 0016 — un Buzón por función, y la Modalidad acota lo que se escribe.
+ * ADR 0016 y 0018 — quién configura, qué Modalidad se carga, y dónde.
  *
- * Los cuatro rols ven el país entero. Lo que los separa es lo que hacen: admin
- * y Asesor Nacional configuran; el Responsable Diocesano carga Peregrinas de
- * cualquier Modalidad; el Dirigente Joven, sólo de `JOV`.
+ * Admin y Asesor Nacional configuran y ven el país. El Responsable Diocesano y
+ * el Dirigente Joven leen y cargan sólo su Diócesis/Localidad; el primero, de
+ * cualquier Modalidad; el segundo, sólo `JOV`.
  *
  * La mitad negativa es la que importa, como con el territorio antes: que el
  * Dirigente Joven pueda cargar una `JOV` pasa igual si puede cargar cualquiera.
@@ -37,8 +37,8 @@ let dirigente: CurrentUser;
 beforeEach(async () => {
   territorio = await crearTerritorioDePrueba();
   asesor = await crearActor({ rol: "asesor_nacional" });
-  responsable = await crearActor({ rol: "responsable_diocesano" });
-  dirigente = await crearActor({ rol: "dirigente_joven" });
+  responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
+  dirigente = await crearActor({ rol: "dirigente_joven", diocesisLocalidadId: territorio.villaMaria.id });
 });
 
 function imagen(modalidad: "JOV" | "FAM", diocesisLocalidadId?: string) {
@@ -56,35 +56,152 @@ function persona(diocesisLocalidadId?: string) {
   });
 }
 
-describe("el Dirigente Joven ve todo", () => {
-  it("lee una Peregrina de otra Modalidad, de cualquier Provincia", async () => {
-    const fam = await imagen("FAM", territorio.zapala.id);
+describe("el Dirigente Joven lee todas las Modalidades de su Diócesis/Localidad", () => {
+  it("lee una Peregrina de otra Modalidad", async () => {
+    const fam = await imagen("FAM");
 
     const leida = await PeregrinaService.getById(dirigente, fam.id);
 
     expect(leida.modalidad).toBe("FAM");
   });
 
-  it("el listado le trae todas las Modalidades", async () => {
+  it("el listado le trae todas las Modalidades de la suya y nada de otra", async () => {
     const jov = await imagen("JOV");
-    const fam = await imagen("FAM", territorio.zapala.id);
+    const fam = await imagen("FAM");
+    await imagen("FAM", territorio.zapala.id);
 
     const pagina = await PeregrinaService.listPagina(dirigente, {});
 
     expect(pagina.filas.map((p) => p.id).sort()).toEqual([jov.id, fam.id].sort());
   });
 
-  it("carga y edita Misioneros de cualquier Provincia", async () => {
+  it("carga y edita Misioneros de la suya", async () => {
     const creado = await MisioneroService.create(dirigente, {
       nombre: "Lucía",
       apellido: "Gómez",
-      diocesisLocalidadId: territorio.chosMalal.id,
-    });
-    const editado = await MisioneroService.update(dirigente, creado.id, {
       diocesisLocalidadId: territorio.villaMaria.id,
     });
+    const editado = await MisioneroService.update(dirigente, creado.id, { apellido: "Pérez" });
 
-    expect(editado.diocesisLocalidad.id).toBe(territorio.villaMaria.id);
+    expect(editado.apellido).toBe("Pérez");
+  });
+});
+
+describe("quien carga, sólo en su Diócesis/Localidad — ADR 0018", () => {
+  for (const rol of ["responsable_diocesano", "dirigente_joven"] as const) {
+    const actor = () => (rol === "responsable_diocesano" ? responsable : dirigente);
+
+    it(`${rol}: NO lee una Peregrina ni un Misionero de otra`, async () => {
+      const ajena = await imagen("JOV", territorio.zapala.id);
+      const ajeno = await persona(territorio.zapala.id);
+
+      await expect(PeregrinaService.getById(actor(), ajena.id)).rejects.toThrow(NoAutorizadoError);
+      await expect(MisioneroService.getById(actor(), ajeno.id)).rejects.toThrow(NoAutorizadoError);
+      expect((await MisioneroService.listPagina(actor(), {})).total).toBe(0);
+    });
+
+    it(`${rol}: NO pide por la dirección el listado de otra`, async () => {
+      await expect(
+        PeregrinaService.listPagina(actor(), { diocesisLocalidadId: territorio.zapala.id })
+      ).rejects.toThrow(NoAutorizadoError);
+    });
+
+    it(`${rol}: NO registra en otra`, async () => {
+      await expect(
+        PeregrinaService.create(actor(), {
+          tipo: "peregrina",
+          modalidad: "JOV",
+          diocesisLocalidadId: territorio.zapala.id,
+        })
+      ).rejects.toThrow(NoAutorizadoError);
+      await expect(
+        MisioneroService.create(actor(), {
+          nombre: "Lucía",
+          apellido: "Gómez",
+          diocesisLocalidadId: territorio.zapala.id,
+        })
+      ).rejects.toThrow(NoAutorizadoError);
+
+      expect((await PeregrinaService.listPagina(asesor, {})).total).toBe(0);
+      expect((await MisioneroService.listPagina(asesor, {})).total).toBe(0);
+    });
+
+    it(`${rol}: NO edita ni borra una de otra, y queda intacta`, async () => {
+      const ajena = await imagen("JOV", territorio.zapala.id);
+
+      await expect(
+        PeregrinaService.update(actor(), ajena.id, { estado: "en_reparacion" })
+      ).rejects.toThrow(NoAutorizadoError);
+      await expect(PeregrinaService.borrar(actor(), ajena.id)).rejects.toThrow(NoAutorizadoError);
+
+      expect((await PeregrinaService.getById(asesor, ajena.id)).estado).toBe("activa");
+    });
+
+    it(`${rol}: NO muda una suya a otra, ni a un Misionero`, async () => {
+      const suya = await imagen("JOV");
+      const suyo = await persona();
+
+      await expect(
+        PeregrinaService.update(actor(), suya.id, { diocesisLocalidadId: territorio.zapala.id })
+      ).rejects.toThrow(NoAutorizadoError);
+      await expect(
+        MisioneroService.update(actor(), suyo.id, { diocesisLocalidadId: territorio.zapala.id })
+      ).rejects.toThrow(NoAutorizadoError);
+
+      expect((await PeregrinaService.getById(asesor, suya.id)).diocesisLocalidad.id).toBe(
+        territorio.villaMaria.id
+      );
+      expect((await MisioneroService.getById(asesor, suyo.id)).diocesisLocalidad.id).toBe(
+        territorio.villaMaria.id
+      );
+    });
+
+    it(`${rol}: NO entrega ni devuelve una de otra`, async () => {
+      const ajena = await imagen("JOV", territorio.zapala.id);
+      const ajeno = await persona(territorio.zapala.id);
+      await AsignacionService.asignar(asesor, {
+        peregrinaId: ajena.id,
+        tenedor: { tipo: "persona", id: ajeno.id },
+      });
+
+      await expect(
+        AsignacionService.devolver(actor(), { peregrinaId: ajena.id })
+      ).rejects.toThrow(NoAutorizadoError);
+
+      expect((await PeregrinaService.getById(asesor, ajena.id)).tenenciaActual?.id).toBe(ajeno.id);
+    });
+  }
+
+  it("nadie entrega una imagen a alguien de otra Diócesis/Localidad, ni un Asesor", async () => {
+    const jov = await imagen("JOV");
+    const ajeno = await persona(territorio.zapala.id);
+
+    await expect(
+      AsignacionService.asignar(asesor, {
+        peregrinaId: jov.id,
+        tenedor: { tipo: "persona", id: ajeno.id },
+      })
+    ).rejects.toThrow(/misma Diócesis/);
+
+    expect((await PeregrinaService.getById(asesor, jov.id)).tenenciaActual).toBeNull();
+  });
+
+  it("un Asesor muda una imagen libre, y NO una que alguien tiene", async () => {
+    const libre = await imagen("JOV");
+    const tenida = await imagen("JOV");
+    await AsignacionService.asignar(asesor, {
+      peregrinaId: tenida.id,
+      tenedor: { tipo: "persona", id: (await persona()).id },
+    });
+
+    const mudada = await PeregrinaService.update(asesor, libre.id, {
+      diocesisLocalidadId: territorio.zapala.id,
+    });
+    await expect(
+      PeregrinaService.update(asesor, tenida.id, { diocesisLocalidadId: territorio.zapala.id })
+    ).rejects.toThrow(/devolución/);
+
+    expect(mudada.diocesisLocalidad.id).toBe(territorio.zapala.id);
   });
 });
 
@@ -93,7 +210,7 @@ describe("el Dirigente Joven escribe sólo Jóvenes", () => {
     const creada = await PeregrinaService.create(dirigente, {
       tipo: "peregrina",
       modalidad: "JOV",
-      diocesisLocalidadId: territorio.zapala.id,
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     expect(creada.modalidad).toBe("JOV");
@@ -168,7 +285,7 @@ describe("el Dirigente Joven escribe sólo Jóvenes", () => {
   it("entrega y devuelve una JOV", async () => {
     const jov = await imagen("JOV");
     const ana = await persona();
-    const beto = await persona(territorio.zapala.id);
+    const beto = await persona();
 
     await AsignacionService.asignar(dirigente, {
       peregrinaId: jov.id,
@@ -310,12 +427,12 @@ describe("el Dirigente Joven tampoco carga otra Modalidad por planilla", () => {
   });
 });
 
-describe("el Responsable Diocesano carga todas las Modalidades, en todo el país", () => {
-  it("registra, edita y borra una FAM de otra Provincia", async () => {
+describe("el Responsable Diocesano carga todas las Modalidades de su Diócesis/Localidad", () => {
+  it("registra, edita y borra una FAM", async () => {
     const creada = await PeregrinaService.create(responsable, {
       tipo: "peregrina",
       modalidad: "FAM",
-      diocesisLocalidadId: territorio.zapala.id,
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
     await PeregrinaService.update(responsable, creada.id, { modalidad: "JOV" });
     await PeregrinaService.borrar(responsable, creada.id);
@@ -380,10 +497,12 @@ describe("quien carga no configura", () => {
     const a = await InvitacionService.invitar(asesor, {
       email: "dirigentes@ejemplo.test",
       rol: "dirigente_joven",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
     const b = await InvitacionService.invitar(asesor, {
       email: "responsables@ejemplo.test",
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     expect([a.rol, b.rol]).toEqual(["dirigente_joven", "responsable_diocesano"]);

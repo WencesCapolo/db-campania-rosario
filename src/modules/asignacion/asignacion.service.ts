@@ -19,6 +19,7 @@ import { PeregrinaRepository } from "@/modules/peregrina/peregrina.repository";
 import type { PeregrinaConTerritorio } from "@/modules/peregrina/peregrina.repository";
 import { identificacionDe } from "@/modules/peregrina/peregrina.types";
 import { MatrimonioRepository } from "@/modules/misionero/matrimonio.repository";
+import { MisioneroRepository } from "@/modules/misionero/misionero.repository";
 // ↑ Un repositorio de otro módulo, río arriba, para una guarda entre entidades:
 //   exactamente la forma que ADR 0004 permite y la única que no arma un ciclo.
 //   Nunca el service.
@@ -27,7 +28,11 @@ import {
   type Tenedor,
 } from "@/modules/misionero/matrimonio.types";
 import { nombreDeTenedor } from "@/lib/formato";
-import { exigirModalidad } from "@/lib/authorization/capacidades";
+import {
+  acotarALaDiocesis,
+  exigirDiocesis,
+  exigirModalidad,
+} from "@/lib/authorization/capacidades";
 import type { FiltrosTerritoriales } from "@/modules/territorio/territorio.types";
 import {
   ConflictoError,
@@ -95,13 +100,39 @@ export class AsignacionService {
     };
   }
 
-  /** The Peregrina about to be acted on, or a refusal that says it does not exist. */
+  /** The Peregrina about to be acted on, if it exists and is in the Actor's Diócesis/Localidad. */
   private static async exigirPeregrina(
-    peregrinaId: string
+    actor: CurrentUser,
+    peregrinaId: string,
+    operacion: string
   ): Promise<PeregrinaConTerritorio> {
     const row = await PeregrinaRepository.findById(peregrinaId);
     if (!row) throw new NoEncontradoError("No existe esa Peregrina.");
+    exigirDiocesis(actor, row.peregrina.diocesisLocalidadId, operacion);
     return row;
+  }
+
+  /**
+   * Image and Tenedor in one Diócesis/Localidad — ADR 0018. A rule of the
+   * Campaña rather than a permission, so it holds for every rol. A couple's
+   * territory is spouse A's.
+   */
+  private static async exigirMismaDiocesis(
+    peregrina: PeregrinaConTerritorio,
+    tenedor: Tenedor
+  ): Promise<void> {
+    const diocesis =
+      tenedor.tipo === "persona"
+        ? (await MisioneroRepository.findById(tenedor.id, { incluirBajas: true }))
+            ?.misionero.diocesisLocalidadId
+        : (await MatrimonioRepository.findById(tenedor.id, { incluirBajas: true }))
+            ?.esposoA.misionero.diocesisLocalidadId;
+    if (diocesis === peregrina.peregrina.diocesisLocalidadId) return;
+
+    throw new ValidacionError(
+      `La Peregrina ${identificacionDe(peregrina.peregrina)} es de ${peregrina.diocesis.nombre}, ` +
+        "y se entrega sólo a alguien de esa misma Diócesis/Localidad."
+    );
   }
 
   /**
@@ -191,7 +222,7 @@ export class AsignacionService {
   ): Promise<AsignacionDTO[]> {
     // Refused before it is empty: a Peregrina that does not exist has no
     // historial, rather than an empty one.
-    await AsignacionService.exigirPeregrina(peregrinaId);
+    await AsignacionService.exigirPeregrina(actor, peregrinaId, "AsignacionService.historialDePeregrina");
 
     const rows = await AsignacionRepository.findHistorialDePeregrina(peregrinaId);
     return rows.map(AsignacionService.toDTO);
@@ -209,7 +240,9 @@ export class AsignacionService {
     actor: CurrentUser,
     misioneroId: string
   ): Promise<AsignacionDTO[]> {
-    await AsignacionService.exigirTenedor({ tipo: "persona", id: misioneroId });
+    const misionero = await MisioneroRepository.findById(misioneroId, { incluirBajas: true });
+    if (!misionero) throw new NoEncontradoError("No existe ese Misionero.");
+    exigirDiocesis(actor, misionero.misionero.diocesisLocalidadId, "AsignacionService.historialDeMisionero");
 
     const rows = await AsignacionRepository.findHistorialDeMisionero(misioneroId);
     return rows.map(AsignacionService.toDTO);
@@ -220,7 +253,7 @@ export class AsignacionService {
     actor: CurrentUser,
     peregrinaId: string
   ): Promise<AsignacionDTO | null> {
-    await AsignacionService.exigirPeregrina(peregrinaId);
+    await AsignacionService.exigirPeregrina(actor, peregrinaId, "AsignacionService.tenenciaActual");
 
     const row = await AsignacionRepository.findAbiertaDePeregrina(peregrinaId);
     return row ? AsignacionService.toDTO(row) : null;
@@ -301,7 +334,9 @@ export class AsignacionService {
     actor: CurrentUser,
     filtros: FiltrosTerritoriales = {}
   ): Promise<TenedorResueltoDTO[]> {
-    return AsignacionRepository.findTenedoresSinPeregrina(filtros);
+    return AsignacionRepository.findTenedoresSinPeregrina(
+      acotarALaDiocesis(actor, filtros, "AsignacionService.listarTenedoresSinPeregrina")
+    );
   }
 
   /**
@@ -316,7 +351,9 @@ export class AsignacionService {
     actor: CurrentUser,
     filtros: FiltrosTerritoriales = {}
   ): Promise<TenedorResueltoDTO[]> {
-    return AsignacionRepository.findTenedoresConPeregrina(filtros);
+    return AsignacionRepository.findTenedoresConPeregrina(
+      acotarALaDiocesis(actor, filtros, "AsignacionService.listarTenedoresConPeregrina")
+    );
   }
 
   /**
@@ -331,7 +368,10 @@ export class AsignacionService {
     dias: number,
     filtros: FiltrosTerritoriales = {}
   ) {
-    return AsignacionRepository.findPeregrinasEstancadas(dias, filtros);
+    return AsignacionRepository.findPeregrinasEstancadas(
+      dias,
+      acotarALaDiocesis(actor, filtros, "AsignacionService.listarEstancadas")
+    );
   }
 
   // `dashboardStats` is gone. Tenencia is counted off the Peregrina's own
@@ -355,12 +395,13 @@ export class AsignacionService {
     return enNombreDe(actor, async () => {
       const operacion = "AsignacionService.asignar";
 
-      const peregrina = await AsignacionService.exigirPeregrina(input.peregrinaId);
+      const peregrina = await AsignacionService.exigirPeregrina(actor, input.peregrinaId, operacion);
       exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
 
       const tenedor = await AsignacionService.exigirTenedor(input.tenedor);
       AsignacionService.exigirTenedorActivo(tenedor);
       await AsignacionService.exigirQueNoEsteCasado(input.tenedor);
+      await AsignacionService.exigirMismaDiocesis(peregrina, input.tenedor);
 
       const abierta = await AsignacionRepository.findAbiertaDePeregrina(input.peregrinaId);
       if (abierta) {
@@ -399,12 +440,13 @@ export class AsignacionService {
     return enNombreDe(actor, async () => {
       const operacion = "AsignacionService.entregar";
 
-      const peregrina = await AsignacionService.exigirPeregrina(input.peregrinaId);
+      const peregrina = await AsignacionService.exigirPeregrina(actor, input.peregrinaId, operacion);
       exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
 
       const tenedor = await AsignacionService.exigirTenedor(input.tenedor);
       AsignacionService.exigirTenedorActivo(tenedor);
       await AsignacionService.exigirQueNoEsteCasado(input.tenedor);
+      await AsignacionService.exigirMismaDiocesis(peregrina, input.tenedor);
 
       const actual = await AsignacionRepository.findAbiertaDePeregrina(input.peregrinaId);
       if (!actual) {
@@ -486,7 +528,7 @@ export class AsignacionService {
     return enNombreDe(actor, async () => {
       const operacion = "AsignacionService.devolver";
 
-      const peregrina = await AsignacionService.exigirPeregrina(input.peregrinaId);
+      const peregrina = await AsignacionService.exigirPeregrina(actor, input.peregrinaId, operacion);
       exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
 
       const cerrada = await AsignacionRepository.cerrar(input.peregrinaId, {
@@ -521,7 +563,7 @@ export class AsignacionService {
       const operacion = "AsignacionService.corregir";
 
       const actual = await AsignacionService.exigirAsignacion(input.asignacionId);
-      const peregrina = await AsignacionService.exigirPeregrina(actual.asignacion.peregrinaId);
+      const peregrina = await AsignacionService.exigirPeregrina(actor, actual.asignacion.peregrinaId, operacion);
       exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
 
       const seguiraAbierta =
@@ -531,6 +573,7 @@ export class AsignacionService {
 
       if (input.tenedor !== undefined) {
         const tenedor = await AsignacionService.exigirTenedor(input.tenedor);
+        await AsignacionService.exigirMismaDiocesis(peregrina, input.tenedor);
         // A closed period may perfectly well name somebody who has since left the
         // Campaña — that is what history is. An open one may not: they would be
         // holding an image while being absent from every active list.

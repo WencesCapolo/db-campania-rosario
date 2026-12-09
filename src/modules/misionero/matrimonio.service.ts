@@ -21,6 +21,7 @@ import {
 //   baja. Only the repository, never the other service. The one-way chain
 //   constrains the *schema* imports; this one closes nothing.
 import { ConflictoError, NoEncontradoError } from "@/lib/errors";
+import { exigirDiocesis } from "@/lib/authorization/capacidades";
 
 /**
  * MatrimonioService
@@ -39,7 +40,7 @@ export class MatrimonioService {
   // ── Reads ──────────────────────────────────────────────────────────────────
 
   static async get(actor: CurrentUser, id: string): Promise<MatrimonioDTO> {
-    const row = await MatrimonioService.exigirExistente(id);
+    const row = await MatrimonioService.exigirExistente(actor, id, "MatrimonioService.get");
     return mapearMatrimonio(row);
   }
 
@@ -71,6 +72,7 @@ export class MatrimonioService {
   ): Promise<MatrimonioDTO> {
     return enNombreDe(actor, async () => {
       const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
+      exigirDiocesis(actor, input.diocesisLocalidadId, "MatrimonioService.create");
 
       // What the household shares, and only that: the territory is the invariant
       // spouse A's row is read for, and the Centro is one place. The teléfono is
@@ -129,7 +131,8 @@ export class MatrimonioService {
     input: UpdateMatrimonioInput
   ): Promise<MatrimonioDTO> {
     return enNombreDe(actor, async () => {
-      const actual = await MatrimonioService.exigirExistente(id);
+      const operacion = "MatrimonioService.update";
+      const actual = await MatrimonioService.exigirExistente(actor, id, operacion);
 
       let destino: string | undefined;
       if (input.diocesisLocalidadId !== undefined) {
@@ -139,6 +142,14 @@ export class MatrimonioService {
           input.diocesisLocalidadId !==
           actual.esposoA.misionero.diocesisLocalidadId
         ) {
+          exigirDiocesis(actor, input.diocesisLocalidadId, operacion);
+          const pendientes = await AsignacionRepository.findAbiertasDeMatrimonio(id);
+          if (pendientes.length > 0) {
+            throw new ConflictoError(
+              `Tienen a cargo ${pendientes.map((p) => p.peregrinaIdentificacion).join(", ")}. ` +
+                "Registrá la devolución antes de pasarlos a otra Diócesis/Localidad."
+            );
+          }
           await exigirDiocesisVigente(input.diocesisLocalidadId);
         }
         destino = input.diocesisLocalidadId;
@@ -228,7 +239,7 @@ export class MatrimonioService {
    */
   static async baja(actor: CurrentUser, id: string): Promise<MatrimonioDTO> {
     return enNombreDe(actor, async () => {
-      const actual = await MatrimonioService.exigirExistente(id);
+      const actual = await MatrimonioService.exigirExistente(actor, id, "MatrimonioService.baja");
 
       const pendientes =
         await AsignacionRepository.findAbiertasDeMatrimonio(id);
@@ -256,10 +267,13 @@ export class MatrimonioService {
    * silently wrong Región on the tablero.
    */
   private static async exigirExistente(
-    id: string
+    actor: CurrentUser,
+    id: string,
+    operacion: string
   ): Promise<MatrimonioConEsposos> {
     const row = await MatrimonioRepository.findById(id, { incluirBajas: true });
     if (!row) throw new NoEncontradoError("No existe ese Matrimonio.");
+    exigirDiocesis(actor, row.esposoA.misionero.diocesisLocalidadId, operacion);
 
     if (
       row.esposoB.misionero.diocesisLocalidadId !==

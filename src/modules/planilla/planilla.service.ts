@@ -40,7 +40,11 @@ import {
 import { TerritorioRepository } from "@/modules/territorio/territorio.repository";
 import { normalizarNombre } from "@/modules/territorio/territorio.reference";
 import {
+  acotarALaDiocesis,
   cargaLaModalidad,
+  diocesisPropia,
+  enSuDiocesis,
+  exigirDiocesis,
   exigirModalidad,
   modalidadPropia,
 } from "@/lib/authorization/capacidades";
@@ -95,8 +99,9 @@ export class PlanillaService {
     actor: CurrentUser,
     filtros: FiltrosDeInventario
   ): Promise<Buffer> {
-    void actor;
-    const filas = await PeregrinaRepository.findFiltradas(filtros);
+    const filas = await PeregrinaRepository.findFiltradas(
+      acotarALaDiocesis(actor, filtros, "PlanillaService.peregrinas")
+    );
 
     const columnas: ColumnaDeSalida[] = [
       { titulo: "Identificación", ancho: 18 },
@@ -152,9 +157,10 @@ export class PlanillaService {
     actor: CurrentUser,
     filtros: FiltrosDeMisionerosParaExportar
   ): Promise<Buffer> {
-    void actor;
     const { imagen, ...delRoster } = filtros;
-    let roster = await MisioneroRepository.findFiltrados(delRoster);
+    let roster = await MisioneroRepository.findFiltrados(
+      acotarALaDiocesis(actor, delRoster, "PlanillaService.misioneros")
+    );
 
     // El filtro de tenencia, como lo hace el listado: la intersección con los
     // Tenedores que tienen —o no— alguna imagen, sin mirar dónde está la imagen.
@@ -256,7 +262,10 @@ export class PlanillaService {
    * terminaría en un error al revisar.
    */
   static async plantilla(actor: CurrentUser): Promise<Buffer> {
-    const territorios = await TerritorioRepository.findDiocesisLocalidades();
+    const diocesis = diocesisPropia(actor);
+    const territorios = (await TerritorioRepository.findDiocesisLocalidades()).filter(
+      (t) => diocesis === null || t.diocesis.id === diocesis
+    );
     const modalidades = MODALIDADES.filter((m) => cargaLaModalidad(actor.role, m));
 
     const listas = {
@@ -398,6 +407,7 @@ export class PlanillaService {
       const { revision, filas } = await PlanillaService.planificar(actor, archivo);
 
       for (const f of filas) {
+        if (f.diocesisLocalidadId) exigirDiocesis(actor, f.diocesisLocalidadId, operacion);
         if (f.modalidad) exigirModalidad(actor, f.modalidad, operacion);
       }
 
@@ -547,6 +557,11 @@ export class PlanillaService {
 
     // ── Cada fila por sí sola ──
     const filas = hoja.filas.map((f) => leerFila(f, territorios));
+    for (const f of filas) {
+      if (f.diocesisLocalidadId && !enSuDiocesis(actor, f.diocesisLocalidadId)) {
+        f.errores.push("Es de otra Diócesis/Localidad. Tu usuario carga sólo la suya.");
+      }
+    }
 
     // ── Contra la base y contra las otras filas ──
     await PlanillaService.revisarImagenes(actor, filas);
@@ -639,6 +654,15 @@ export class PlanillaService {
         f.modalidad = encontrada.peregrina.modalidad;
         if (!cargaLaModalidad(actor.role, encontrada.peregrina.modalidad)) {
           f.errores.push(negativaDelRol(encontrada.peregrina.modalidad));
+        }
+        if (
+          f.diocesisLocalidadId &&
+          encontrada.peregrina.diocesisLocalidadId !== f.diocesisLocalidadId
+        ) {
+          f.errores.push(
+            `La imagen ${img.codigoEscrito} es de ${encontrada.diocesis.nombre}, y se ` +
+              "entrega sólo a alguien de esa misma Diócesis/Localidad."
+          );
         }
         if (encontrada.tenedorActual) {
           f.errores.push(
@@ -778,6 +802,8 @@ interface FilaPlaneada {
   imagen: ImagenPlaneada | null;
   /** La Modalidad de la imagen, cuando se sabe — la que `exigirModalidad` mira. */
   modalidad: Modalidad | null;
+  /** La Diócesis/Localidad de la fila, cuando se encontró — la que `exigirDiocesis` mira. */
+  diocesisLocalidadId: string | null;
   errores: string[];
   avisos: string[];
 }
@@ -951,6 +977,7 @@ function leerFila(fila: FilaLeida, territorios: Resolutor): FilaPlaneada {
     misionero: persona.success ? persona.data : null,
     imagen,
     modalidad: imagen?.tipo === "nueva" ? imagen.datos.modalidad : null,
+    diocesisLocalidadId: lugar?.id ?? null,
     errores,
     avisos,
   };

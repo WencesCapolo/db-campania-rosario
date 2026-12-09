@@ -38,10 +38,10 @@ let carla: { id: string };
 beforeEach(async () => {
   territorio = await crearTerritorioDePrueba();
 
-  responsable = await crearActor({ rol: "responsable_diocesano" });
+  responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
   // Un segundo login: un Buzón lo comparten todos los de una función, así que
   // esto es lo que de verdad pasa cuando "otra persona" registra algo.
-  otroResponsable = await crearActor({ rol: "responsable_diocesano" });
+  otroResponsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
   peregrina = await crearPeregrinaDirecta({
     diocesisLocalidadId: territorio.villaMaria.id,

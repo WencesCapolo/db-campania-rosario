@@ -134,6 +134,13 @@
       "when": 1796821413196,
       "tag": "0018_registro_de_cambios",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796822186506,
+      "tag": "0019_una_cuenta_por_diocesis",
+      "breakpoints": true
     }
   ]
 }

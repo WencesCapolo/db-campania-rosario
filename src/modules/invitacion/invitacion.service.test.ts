@@ -4,6 +4,8 @@ import { UserService } from "@/modules/user/user.service";
 import {
   crearActor,
   crearIdentidad,
+  crearTerritorioDePrueba,
+  type TerritorioDePrueba,
 } from "@/test/factories";
 import type { CurrentUser } from "@/modules/user/user.types";
 import { NoAutorizadoError } from "@/lib/errors";
@@ -18,14 +20,16 @@ import type { Identidad } from "./invitacion.types";
  * y los invita un admin o un Asesor Nacional.
  */
 
+let territorio: TerritorioDePrueba;
 let admin: CurrentUser;
 let asesor: CurrentUser;
 let dirigente: CurrentUser;
 
 beforeEach(async () => {
+  territorio = await crearTerritorioDePrueba();
   admin = await crearActor({ rol: "admin" });
   asesor = await crearActor({ rol: "asesor_nacional" });
-  dirigente = await crearActor({ rol: "dirigente_joven" });
+  dirigente = await crearActor({ rol: "dirigente_joven", diocesisLocalidadId: territorio.villaMaria.id });
 });
 
 describe("quién puede invitar a quién — historias 7 a 11", () => {
@@ -33,10 +37,12 @@ describe("quién puede invitar a quién — historias 7 a 11", () => {
     const r = await InvitacionService.invitar(asesor, {
       email: "responsables@ejemplo.test",
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
     const d = await InvitacionService.invitar(asesor, {
       email: "dirigentes@ejemplo.test",
       rol: "dirigente_joven",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     expect([r.estado, d.estado]).toEqual(["pendiente", "pendiente"]);
@@ -68,6 +74,7 @@ describe("aceptar una invitación", () => {
     await InvitacionService.invitar(asesor, {
       email: "recien.llegado@ejemplo.test",
       rol: "dirigente_joven",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     const identidad = await crearIdentidad({
@@ -82,6 +89,7 @@ describe("aceptar una invitación", () => {
     await InvitacionService.invitar(asesor, {
       email: "coincide@ejemplo.test",
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     const identidad = await crearIdentidad({ email: "coincide@ejemplo.test" });
@@ -97,6 +105,7 @@ describe("aceptar una invitación", () => {
     await InvitacionService.invitar(asesor, {
       email: "  Mayuscula@Ejemplo.TEST ",
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     const identidad = await crearIdentidad({ email: "mayuscula@ejemplo.test" });
@@ -108,6 +117,7 @@ describe("aceptar una invitación", () => {
     await InvitacionService.invitar(asesor, {
       email: "dos.veces@ejemplo.test",
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     const identidad = await crearIdentidad({ email: "dos.veces@ejemplo.test" });
@@ -128,6 +138,7 @@ describe("aceptar una invitación", () => {
     const invitacion = await InvitacionService.invitar(asesor, {
       email: "un.error@ejemplo.test",
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     await InvitacionService.revocar(asesor, invitacion.id);
@@ -140,6 +151,7 @@ describe("aceptar una invitación", () => {
     await InvitacionService.invitar(asesor, {
       email: "delegado@ejemplo.test",
       rol: "dirigente_joven",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     const identidad = await crearIdentidad({ email: "delegado@ejemplo.test" });
@@ -156,10 +168,12 @@ describe("invitaciones pendientes — historias 13 y 14", () => {
     await InvitacionService.invitar(asesor, {
       email: "uno@ejemplo.test",
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
     await InvitacionService.invitar(asesor, {
       email: "dos@ejemplo.test",
       rol: "dirigente_joven",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     const pendientes = await InvitacionService.listarPendientes(asesor);
@@ -174,6 +188,7 @@ describe("invitaciones pendientes — historias 13 y 14", () => {
     await InvitacionService.invitar(asesor, {
       email: "ya.entro@ejemplo.test",
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
     const identidad = await crearIdentidad({ email: "ya.entro@ejemplo.test" });
     await entrar(identidad);
@@ -185,6 +200,7 @@ describe("invitaciones pendientes — historias 13 y 14", () => {
     const invitacion = await InvitacionService.invitar(asesor, {
       email: "ajena@ejemplo.test",
       rol: "dirigente_joven",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     await expect(
@@ -196,6 +212,7 @@ describe("invitaciones pendientes — historias 13 y 14", () => {
     const invitacion = await InvitacionService.invitar(asesor, {
       email: "revocada@ejemplo.test",
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     await InvitacionService.revocar(asesor, invitacion.id);
@@ -209,12 +226,14 @@ describe("invitaciones pendientes — historias 13 y 14", () => {
     await InvitacionService.invitar(asesor, {
       email: "repetida@ejemplo.test",
       rol: "responsable_diocesano",
+      diocesisLocalidadId: territorio.villaMaria.id,
     });
 
     await expect(
       InvitacionService.invitar(asesor, {
         email: "repetida@ejemplo.test",
         rol: "responsable_diocesano",
+        diocesisLocalidadId: territorio.villaMaria.id,
       })
     ).rejects.toThrow(/invitación pendiente/);
   });
@@ -224,6 +243,7 @@ describe("invitaciones pendientes — historias 13 y 14", () => {
       InvitacionService.invitar(asesor, {
         email: dirigente.email,
         rol: "dirigente_joven",
+        diocesisLocalidadId: territorio.villaMaria.id,
       })
     ).rejects.toThrow(/ya tiene un usuario/);
   });

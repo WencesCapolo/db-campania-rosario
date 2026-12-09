@@ -21,7 +21,7 @@ let responsable: CurrentUser;
 beforeEach(async () => {
   territorio = await crearTerritorioDePrueba();
   actor = await crearActor({ rol: "asesor_nacional" });
-  responsable = await crearActor({ rol: "responsable_diocesano" });
+  responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 });
 
 function nueva(quien: CurrentUser, extra: { numero?: number } = {}) {

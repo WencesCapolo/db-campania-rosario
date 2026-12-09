@@ -76,6 +76,13 @@ export default function SelectorDeTerritorio({
     };
   }, [intento]);
 
+  // Quien carga tiene una sola (ADR 0018): queda elegida.
+  useEffect(() => {
+    if (estado.fase !== "listo" || estado.diocesis.length !== 1) return;
+    const unica = estado.diocesis[0];
+    if (unica && unica.id !== value) onChange(unica.id);
+  }, [estado, value, onChange]);
+
   const reintentar = useCallback(() => {
     setEstado({ fase: "cargando" });
     setIntento((n) => n + 1);
@@ -115,6 +122,20 @@ export default function SelectorDeTerritorio({
         titulo="No hay Diócesis/Localidades cargadas"
         mensaje="Todavía no hay ninguna. Pedile a un Asesor Nacional que agregue la tuya."
       />
+    );
+  }
+
+  const [unica] = estado.diocesis;
+  if (estado.diocesis.length === 1 && unica) {
+    // Una lista de una opción no es una elección.
+    return (
+      <div className="space-y-1">
+        <p className="text-base font-semibold text-tinta">Diócesis/Localidad</p>
+        <p className="text-base text-tinta">
+          {unica.nombre} — {unica.provincia.nombre}
+        </p>
+        <input type="hidden" name={name} value={unica.id} />
+      </div>
     );
   }
 

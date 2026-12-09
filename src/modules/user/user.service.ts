@@ -1,3 +1,5 @@
+import { exigirDiocesisVigente } from "@/modules/territorio/territorio.guardas";
+import { llevaDiocesis } from "@/lib/permissions";
 import { enNombreDe } from "@/db/unidad-de-trabajo";
 import { UserRepository, type UsuarioConIdentidad } from "./user.repository";
 import type { Role } from "./user.schema";
@@ -86,6 +88,7 @@ export class UserService {
       role: row.usuario.role,
       email: row.identidad?.email ?? "",
       displayName: row.identidad?.name ?? null,
+      diocesisLocalidad: row.diocesis,
       deBaja: row.usuario.bajaAt !== null,
       sinIdentidad: row.identidad === null,
       createdById: row.usuario.createdById ?? null,
@@ -124,6 +127,7 @@ export class UserService {
     return {
       id: row.id,
       role: row.role,
+      diocesisLocalidadId: row.diocesisLocalidadId,
       email: identidad.email,
       displayName: identidad.displayName ?? null,
     };
@@ -254,7 +258,13 @@ export class UserService {
       UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
       UserService.exigirPuedeAdministrar(actor, input.rol, operacion);
 
-      const row = await UserRepository.update(targetId, { role: input.rol });
+      const diocesisLocalidadId = input.diocesisLocalidadId ?? null;
+      if (diocesisLocalidadId) await exigirDiocesisVigente(diocesisLocalidadId);
+
+      const row = await UserRepository.update(targetId, {
+        role: input.rol,
+        diocesisLocalidadId,
+      });
       if (!row) throw new NoEncontradoError("No existe ese usuario.");
 
       return UserService.leerUno(targetId);
@@ -310,6 +320,12 @@ export class UserService {
         incluirBajas: true,
       });
       UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
+      // The shared Buzones of ADR 0016 come back only with a Diócesis/Localidad.
+      if (llevaDiocesis(actual.role) && actual.diocesisLocalidadId === null) {
+        throw new ValidacionError(
+          "Antes de reactivarlo, asignale una Diócesis/Localidad cambiándole el rol."
+        );
+      }
 
       const row = await UserRepository.reactivar(targetId);
       if (!row) throw new ConflictoError("Ese usuario no estaba dado de baja.");

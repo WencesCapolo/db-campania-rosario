@@ -1,6 +1,7 @@
 import { conexion } from "@/db/unidad-de-trabajo";
 import { users } from "@/db/schema/users";
 import { identidades, identidadIdComoTexto } from "@/db/schema/neon-auth";
+import { diocesisLocalidad } from "@/modules/territorio/territorio.schema";
 import { and, asc, eq, isNull, isNotNull, sql } from "drizzle-orm";
 import type { User, NewUser } from "./user.schema";
 
@@ -14,6 +15,7 @@ import type { User, NewUser } from "./user.schema";
 export interface UsuarioConIdentidad {
   usuario: User;
   identidad: { email: string | null; name: string | null } | null;
+  diocesis: { id: string; nombre: string } | null;
 }
 
 /** Emails are compared case-insensitively; Neon Auth does not normalise them. */
@@ -24,9 +26,11 @@ function conIdentidad() {
     .select({
       usuario: users,
       identidad: { email: identidades.email, name: identidades.name },
+      diocesis: { id: diocesisLocalidad.id, nombre: diocesisLocalidad.nombre },
     })
     .from(users)
-    .leftJoin(identidades, eq(identidadIdComoTexto, users.id));
+    .leftJoin(identidades, eq(identidadIdComoTexto, users.id))
+    .leftJoin(diocesisLocalidad, eq(diocesisLocalidad.id, users.diocesisLocalidadId));
 }
 
 /**
@@ -134,7 +138,7 @@ export class UserRepository {
 
   static async update(
     id: string,
-    data: Partial<Pick<User, "role" | "bajaAt">>
+    data: Partial<Pick<User, "role" | "diocesisLocalidadId" | "bajaAt">>
   ): Promise<User | undefined> {
     const [row] = await conexion()
       .update(users)
