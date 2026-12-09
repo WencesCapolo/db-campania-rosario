@@ -135,6 +135,10 @@ _Avoid_: Eliminar; using it for a baja
 An Excel file (`.xlsx`). Two directions: a listado of Peregrinas or Misioneros **downloaded** with the filters on screen, and a planilla of new Misioneros **loaded** — each row one person, optionally with the image assigned to them: the Código of one already in the system, or the data of a new one. Loading is all or nothing: it is *revisada* first, and one row with an error means no row is loaded. It only creates; it never changes a record that exists (ADR 0017).
 _Avoid_: Excel, CSV, Importación masiva, Reporte
 
+**Registro de cambios**:
+Every alta, edición and borrado of a row in the system, with who made it, when, and the row before and after — written by the database itself, so no write escapes it (ADR 0020). Read by the Rols that configure; nothing is undone from it, it is where somebody copies back what a mistake overwrote. A change with no Usuario was made by hand in the database, outside the app.
+_Avoid_: Auditoría, Log, Historial (that is the Asignaciones of one Peregrina)
+
 **Tablero**:
 The screen of aggregate figures for the Actor's own territory — counts by Estado, Modalidad, Tipo and territory, plus the four lists that lead to work. Every figure links to the records behind it. It is a destination reached from the header, not the home screen: Inicio is the three things somebody came to do.
 _Avoid_: Dashboard, Panel, Reportes (a report is exported; this is not)

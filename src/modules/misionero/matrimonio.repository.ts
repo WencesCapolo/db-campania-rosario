@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { conexion } from "@/db/unidad-de-trabajo";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -55,7 +55,7 @@ const diocesisB = alias(diocesisLocalidad, "diocesis_b");
 const provinciaB = alias(provincia, "provincia_b");
 
 function conEsposos() {
-  return db
+  return conexion()
     .select({
       matrimonio,
       esposoA,
@@ -150,7 +150,7 @@ export class MatrimonioRepository {
   static async deMisionero(
     misioneroId: string
   ): Promise<MatrimonioRow | null> {
-    const [row] = await db
+    const [row] = await conexion()
       .select({ matrimonio })
       .from(matrimonio)
       .where(
@@ -195,11 +195,11 @@ export class MatrimonioRepository {
    * and the third would leave two individuals nobody meant to enter, each of
    * them selectable on their own in every picker.
    *
-   * `db.transaction` works in production: `src/db/index.ts` is the
+   * `conexion().transaction` works in production: `src/db/index.ts` is the
    * `neon-serverless` driver, not `neon-http`, which throws (ADR 0004).
    */
   static async crear(datos: NuevoMatrimonio): Promise<string> {
-    return db.transaction(async (tx) => {
+    return conexion().transaction(async (tx) => {
       const [a] = await tx
         .insert(misionero)
         .values(datos.esposoA)
@@ -238,7 +238,7 @@ export class MatrimonioRepository {
       esposoB?: { id: string; cambios: Partial<NewMisioneroRow> };
     }
   ): Promise<void> {
-    await db.transaction(async (tx) => {
+    await conexion().transaction(async (tx) => {
       for (const esposo of [datos.esposoA, datos.esposoB]) {
         if (!esposo || Object.keys(esposo.cambios).length === 0) continue;
         await tx
@@ -266,7 +266,7 @@ export class MatrimonioRepository {
    * `undefined` means it was already de baja.
    */
   static async darDeBaja(id: string): Promise<MatrimonioRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(matrimonio)
       .set({ bajaAt: new Date(), updatedAt: new Date() })
       .where(and(eq(matrimonio.id, id), isNull(matrimonio.bajaAt)))

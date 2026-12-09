@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { conexion } from "@/db/unidad-de-trabajo";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { diocesisLocalidad, provincia } from "./territorio.schema";
 import type {
@@ -48,7 +48,7 @@ export class TerritorioRepository {
     const vivas = opts.incluirBajas ? undefined : isNull(provincia.bajaAt);
 
     if (!opts.region) {
-      return db
+      return conexion()
         .select()
         .from(provincia)
         .where(vivas)
@@ -59,7 +59,7 @@ export class TerritorioRepository {
       (f) => f !== undefined
     );
 
-    return db
+    return conexion()
       .selectDistinct({
         id: provincia.id,
         nombre: provincia.nombre,
@@ -78,7 +78,7 @@ export class TerritorioRepository {
   }
 
   static async findProvinciaById(id: string): Promise<ProvinciaRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .select()
       .from(provincia)
       .where(eq(provincia.id, id))
@@ -89,7 +89,7 @@ export class TerritorioRepository {
   static async findProvinciaByNombre(
     nombreNormalizado: string
   ): Promise<ProvinciaRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .select()
       .from(provincia)
       .where(sql`territorio_normalizar(${provincia.nombre}) = ${nombreNormalizado}`)
@@ -98,7 +98,7 @@ export class TerritorioRepository {
   }
 
   static async createProvincia(data: NewProvinciaRow): Promise<ProvinciaRow> {
-    const [row] = await db.insert(provincia).values(data).returning();
+    const [row] = await conexion().insert(provincia).values(data).returning();
     if (!row) throw new Error("Failed to insert provincia");
     return row;
   }
@@ -107,7 +107,7 @@ export class TerritorioRepository {
     id: string,
     data: Partial<Pick<ProvinciaRow, "nombre" | "abreviatura" | "bajaAt">>
   ): Promise<ProvinciaRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(provincia)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(provincia.id, id))
@@ -133,7 +133,7 @@ export class TerritorioRepository {
       opts.region ? eq(diocesisLocalidad.region, opts.region) : undefined,
     ].filter((f) => f !== undefined);
 
-    const rows = await db
+    const rows = await conexion()
       .select({ diocesis: diocesisLocalidad, provincia })
       .from(diocesisLocalidad)
       .innerJoin(provincia, eq(provincia.id, diocesisLocalidad.provinciaId))
@@ -146,7 +146,7 @@ export class TerritorioRepository {
   static async findDiocesisLocalidadById(
     id: string
   ): Promise<DiocesisLocalidadConProvincia | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .select({ diocesis: diocesisLocalidad, provincia })
       .from(diocesisLocalidad)
       .innerJoin(provincia, eq(provincia.id, diocesisLocalidad.provinciaId))
@@ -160,7 +160,7 @@ export class TerritorioRepository {
     provinciaId: string,
     nombreNormalizado: string
   ): Promise<DiocesisLocalidadConProvincia | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .select({ diocesis: diocesisLocalidad, provincia })
       .from(diocesisLocalidad)
       .innerJoin(provincia, eq(provincia.id, diocesisLocalidad.provinciaId))
@@ -177,7 +177,7 @@ export class TerritorioRepository {
   static async createDiocesisLocalidad(
     data: NewDiocesisLocalidadRow
   ): Promise<DiocesisLocalidadRow> {
-    const [row] = await db.insert(diocesisLocalidad).values(data).returning();
+    const [row] = await conexion().insert(diocesisLocalidad).values(data).returning();
     if (!row) throw new Error("Failed to insert diocesis_localidad");
     return row;
   }
@@ -186,7 +186,7 @@ export class TerritorioRepository {
     id: string,
     data: Partial<Pick<DiocesisLocalidadRow, "nombre" | "region" | "bajaAt">>
   ): Promise<DiocesisLocalidadRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(diocesisLocalidad)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(diocesisLocalidad.id, id))
@@ -212,11 +212,11 @@ export class TerritorioRepository {
     id: string
   ): Promise<{ peregrinas: number; misioneros: number }> {
     const [[per], [mis]] = await Promise.all([
-      db
+      conexion()
         .select({ n: sql<number>`cast(count(*) as int)` })
         .from(peregrina)
         .where(eq(peregrina.diocesisLocalidadId, id)),
-      db
+      conexion()
         .select({ n: sql<number>`cast(count(*) as int)` })
         .from(misionero)
         .where(
@@ -230,17 +230,17 @@ export class TerritorioRepository {
   static async countUsoProvincia(
     id: string
   ): Promise<{ peregrinas: number; misioneros: number }> {
-    const hijas = db
+    const hijas = conexion()
       .select({ id: diocesisLocalidad.id })
       .from(diocesisLocalidad)
       .where(eq(diocesisLocalidad.provinciaId, id));
 
     const [[per], [mis]] = await Promise.all([
-      db
+      conexion()
         .select({ n: sql<number>`cast(count(*) as int)` })
         .from(peregrina)
         .where(sql`${peregrina.diocesisLocalidadId} in ${hijas}`),
-      db
+      conexion()
         .select({ n: sql<number>`cast(count(*) as int)` })
         .from(misionero)
         .where(

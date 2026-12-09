@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { db } from "@/db";
+import { conexion, enNombreDe } from "@/db/unidad-de-trabajo";
 import {
   diocesisLocalidad,
   provincia,
@@ -29,17 +29,21 @@ import type { CurrentUser } from "@/modules/user/user.types";
  *
  * Run with: pnpm db:seed
  */
-export async function seedTerritorio(actor: CurrentUser): Promise<{
+export function seedTerritorio(actor: CurrentUser): Promise<{
   creadas: number;
   actualizadas: number;
   diocesis: number;
   actorId: string;
 }> {
+  return enNombreDe(actor, () => sembrar(actor));
+}
+
+async function sembrar(actor: CurrentUser) {
   let creadas = 0;
   let actualizadas = 0;
 
   for (const p of PROVINCIAS_SEED) {
-    const [row] = await db
+    const [row] = await conexion()
       .insert(provincia)
       .values({ nombre: p.nombre, abreviatura: p.abreviatura })
       .onConflictDoNothing()
@@ -52,7 +56,7 @@ export async function seedTerritorio(actor: CurrentUser): Promise<{
 
     // Already there. Correct only a placeholder abbreviation, and only if the
     // real one is not already taken by another Provincia.
-    const [corregida] = await db
+    const [corregida] = await conexion()
       .update(provincia)
       .set({ abreviatura: p.abreviatura, updatedAt: new Date() })
       .where(
@@ -89,7 +93,7 @@ async function seedDiocesis(): Promise<number> {
   let creadas = 0;
 
   for (const d of DIOCESIS_SEED) {
-    const [prov] = await db
+    const [prov] = await conexion()
       .select({ id: provincia.id })
       .from(provincia)
       .where(
@@ -103,7 +107,7 @@ async function seedDiocesis(): Promise<number> {
       );
     }
 
-    const [row] = await db
+    const [row] = await conexion()
       .insert(diocesisLocalidad)
       .values({ nombre: d.nombre, provinciaId: prov.id, region: d.region })
       .onConflictDoNothing()

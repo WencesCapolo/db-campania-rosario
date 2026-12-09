@@ -1,3 +1,4 @@
+import { enNombreDe } from "@/db/unidad-de-trabajo";
 import {
   AsignacionRepository,
   esSegundaAsignacionAbierta,
@@ -351,33 +352,35 @@ export class AsignacionService {
     actor: CurrentUser,
     input: AsignarInput
   ): Promise<AsignacionDTO> {
-    const operacion = "AsignacionService.asignar";
+    return enNombreDe(actor, async () => {
+      const operacion = "AsignacionService.asignar";
 
-    const peregrina = await AsignacionService.exigirPeregrina(input.peregrinaId);
-    exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
+      const peregrina = await AsignacionService.exigirPeregrina(input.peregrinaId);
+      exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
 
-    const tenedor = await AsignacionService.exigirTenedor(input.tenedor);
-    AsignacionService.exigirTenedorActivo(tenedor);
-    await AsignacionService.exigirQueNoEsteCasado(input.tenedor);
+      const tenedor = await AsignacionService.exigirTenedor(input.tenedor);
+      AsignacionService.exigirTenedorActivo(tenedor);
+      await AsignacionService.exigirQueNoEsteCasado(input.tenedor);
 
-    const abierta = await AsignacionRepository.findAbiertaDePeregrina(input.peregrinaId);
-    if (abierta) {
-      throw new ConflictoError(
-        `La Peregrina ${identificacionDe(peregrina.peregrina)} ya está a cargo de ` +
-          `${nombreDeTenedor(abierta.tenedor)}. ` +
-          "Si pasó a otra persona, usá «Pasar a otro Misionero» en lugar de asignarla de nuevo."
+      const abierta = await AsignacionRepository.findAbiertaDePeregrina(input.peregrinaId);
+      if (abierta) {
+        throw new ConflictoError(
+          `La Peregrina ${identificacionDe(peregrina.peregrina)} ya está a cargo de ` +
+            `${nombreDeTenedor(abierta.tenedor)}. ` +
+            "Si pasó a otra persona, usá «Pasar a otro Misionero» en lugar de asignarla de nuevo."
+        );
+      }
+
+      return AsignacionService.abrirTraduciendoElConflicto(
+        {
+          peregrinaId: input.peregrinaId,
+          tenedor: input.tenedor,
+          registradaPorId: actor.id,
+          notaApertura: input.nota ?? null,
+        },
+        identificacionDe(peregrina.peregrina)
       );
-    }
-
-    return AsignacionService.abrirTraduciendoElConflicto(
-      {
-        peregrinaId: input.peregrinaId,
-        tenedor: input.tenedor,
-        registradaPorId: actor.id,
-        notaApertura: input.nota ?? null,
-      },
-      identificacionDe(peregrina.peregrina)
-    );
+    });
   }
 
   /**
@@ -393,78 +396,80 @@ export class AsignacionService {
     actor: CurrentUser,
     input: EntregarInput
   ): Promise<{ cerrada: AsignacionDTO; abierta: AsignacionDTO }> {
-    const operacion = "AsignacionService.entregar";
+    return enNombreDe(actor, async () => {
+      const operacion = "AsignacionService.entregar";
 
-    const peregrina = await AsignacionService.exigirPeregrina(input.peregrinaId);
-    exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
+      const peregrina = await AsignacionService.exigirPeregrina(input.peregrinaId);
+      exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
 
-    const tenedor = await AsignacionService.exigirTenedor(input.tenedor);
-    AsignacionService.exigirTenedorActivo(tenedor);
-    await AsignacionService.exigirQueNoEsteCasado(input.tenedor);
+      const tenedor = await AsignacionService.exigirTenedor(input.tenedor);
+      AsignacionService.exigirTenedorActivo(tenedor);
+      await AsignacionService.exigirQueNoEsteCasado(input.tenedor);
 
-    const actual = await AsignacionRepository.findAbiertaDePeregrina(input.peregrinaId);
-    if (!actual) {
-      throw new ConflictoError(
-        `La Peregrina ${identificacionDe(peregrina.peregrina)} no está a cargo de nadie, ` +
-          "así que no hay a quién pasársela. Usá «Asignar» directamente."
-      );
-    }
-    // Los dos campos, porque un id de Misionero y uno de Matrimonio son dos
-    // espacios de ids distintos: comparar sólo el id haría de una persona y una
-    // pareja «el mismo Tenedor» si alguna vez colisionaran.
-    if (
-      actual.tenedor.tipo === input.tenedor.tipo &&
-      actual.tenedor.id === input.tenedor.id
-    ) {
-      throw new ValidacionError(
-        `La Peregrina ${identificacionDe(peregrina.peregrina)} ya está a cargo de ` +
-          `${nombreDeTenedor(actual.tenedor)}.`
-      );
-    }
+      const actual = await AsignacionRepository.findAbiertaDePeregrina(input.peregrinaId);
+      if (!actual) {
+        throw new ConflictoError(
+          `La Peregrina ${identificacionDe(peregrina.peregrina)} no está a cargo de nadie, ` +
+            "así que no hay a quién pasársela. Usá «Asignar» directamente."
+        );
+      }
+      // Los dos campos, porque un id de Misionero y uno de Matrimonio son dos
+      // espacios de ids distintos: comparar sólo el id haría de una persona y una
+      // pareja «el mismo Tenedor» si alguna vez colisionaran.
+      if (
+        actual.tenedor.tipo === input.tenedor.tipo &&
+        actual.tenedor.id === input.tenedor.id
+      ) {
+        throw new ValidacionError(
+          `La Peregrina ${identificacionDe(peregrina.peregrina)} ya está a cargo de ` +
+            `${nombreDeTenedor(actual.tenedor)}.`
+        );
+      }
 
-    const ahora = new Date();
-    let ids: { cerrada: string; abierta: string } | undefined;
-    try {
-      ids = await AsignacionRepository.cerrarYAbrir(
-        input.peregrinaId,
-        {
-          cerradaAt: ahora,
-          cerradaPorId: actor.id,
-          notaCierre: input.notaCierre ?? null,
-        },
-        {
-          peregrinaId: input.peregrinaId,
-          tenedor: input.tenedor,
-          abiertaAt: ahora,
-          registradaPorId: actor.id,
-          notaApertura: input.nota ?? null,
-        }
-      );
-    } catch (error) {
-      throw AsignacionService.traducirConflicto(
-        error,
-        identificacionDe(peregrina.peregrina)
-      );
-    }
+      const ahora = new Date();
+      let ids: { cerrada: string; abierta: string } | undefined;
+      try {
+        ids = await AsignacionRepository.cerrarYAbrir(
+          input.peregrinaId,
+          {
+            cerradaAt: ahora,
+            cerradaPorId: actor.id,
+            notaCierre: input.notaCierre ?? null,
+          },
+          {
+            peregrinaId: input.peregrinaId,
+            tenedor: input.tenedor,
+            abiertaAt: ahora,
+            registradaPorId: actor.id,
+            notaApertura: input.nota ?? null,
+          }
+        );
+      } catch (error) {
+        throw AsignacionService.traducirConflicto(
+          error,
+          identificacionDe(peregrina.peregrina)
+        );
+      }
 
-    if (!ids) {
-      // The `cerrada_at is null` predicate found nothing to claim, which means
-      // somebody else registered a move between the read above and this write.
-      throw new ConflictoError(
-        `Otra persona registró un movimiento de la Peregrina ${identificacionDe(peregrina.peregrina)} ` +
-          "justo antes. Volvé a mirar quién la tiene y probá de nuevo."
-      );
-    }
+      if (!ids) {
+        // The `cerrada_at is null` predicate found nothing to claim, which means
+        // somebody else registered a move between the read above and this write.
+        throw new ConflictoError(
+          `Otra persona registró un movimiento de la Peregrina ${identificacionDe(peregrina.peregrina)} ` +
+            "justo antes. Volvé a mirar quién la tiene y probá de nuevo."
+        );
+      }
 
-    const [cerrada, abierta] = await Promise.all([
-      AsignacionRepository.exigirRecienEscrita(ids.cerrada),
-      AsignacionRepository.exigirRecienEscrita(ids.abierta),
-    ]);
+      const [cerrada, abierta] = await Promise.all([
+        AsignacionRepository.exigirRecienEscrita(ids.cerrada),
+        AsignacionRepository.exigirRecienEscrita(ids.abierta),
+      ]);
 
-    return {
-      cerrada: AsignacionService.toDTO(cerrada),
-      abierta: AsignacionService.toDTO(abierta),
-    };
+      return {
+        cerrada: AsignacionService.toDTO(cerrada),
+        abierta: AsignacionService.toDTO(abierta),
+      };
+    });
   }
 
   /**
@@ -478,25 +483,27 @@ export class AsignacionService {
     actor: CurrentUser,
     input: DevolverInput
   ): Promise<AsignacionDTO> {
-    const operacion = "AsignacionService.devolver";
+    return enNombreDe(actor, async () => {
+      const operacion = "AsignacionService.devolver";
 
-    const peregrina = await AsignacionService.exigirPeregrina(input.peregrinaId);
-    exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
+      const peregrina = await AsignacionService.exigirPeregrina(input.peregrinaId);
+      exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
 
-    const cerrada = await AsignacionRepository.cerrar(input.peregrinaId, {
-      cerradaAt: new Date(),
-      cerradaPorId: actor.id,
-      notaCierre: input.notaCierre ?? null,
+      const cerrada = await AsignacionRepository.cerrar(input.peregrinaId, {
+        cerradaAt: new Date(),
+        cerradaPorId: actor.id,
+        notaCierre: input.notaCierre ?? null,
+      });
+
+      if (!cerrada) {
+        throw new ConflictoError(
+          `La Peregrina ${identificacionDe(peregrina.peregrina)} no está a cargo de nadie, ` +
+            "así que no hay nada que devolver."
+        );
+      }
+
+      return AsignacionService.toDTO(cerrada);
     });
-
-    if (!cerrada) {
-      throw new ConflictoError(
-        `La Peregrina ${identificacionDe(peregrina.peregrina)} no está a cargo de nadie, ` +
-          "así que no hay nada que devolver."
-      );
-    }
-
-    return AsignacionService.toDTO(cerrada);
   }
 
   /**
@@ -510,65 +517,67 @@ export class AsignacionService {
     actor: CurrentUser,
     input: CorregirInput
   ): Promise<AsignacionDTO> {
-    const operacion = "AsignacionService.corregir";
+    return enNombreDe(actor, async () => {
+      const operacion = "AsignacionService.corregir";
 
-    const actual = await AsignacionService.exigirAsignacion(input.asignacionId);
-    const peregrina = await AsignacionService.exigirPeregrina(actual.asignacion.peregrinaId);
-    exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
+      const actual = await AsignacionService.exigirAsignacion(input.asignacionId);
+      const peregrina = await AsignacionService.exigirPeregrina(actual.asignacion.peregrinaId);
+      exigirModalidad(actor, peregrina.peregrina.modalidad, operacion);
 
-    const seguiraAbierta =
-      input.cerradaAt !== undefined
-        ? false
-        : actual.asignacion.cerradaAt === null;
+      const seguiraAbierta =
+        input.cerradaAt !== undefined
+          ? false
+          : actual.asignacion.cerradaAt === null;
 
-    if (input.tenedor !== undefined) {
-      const tenedor = await AsignacionService.exigirTenedor(input.tenedor);
-      // A closed period may perfectly well name somebody who has since left the
-      // Campaña — that is what history is. An open one may not: they would be
-      // holding an image while being absent from every active list.
-      if (seguiraAbierta) {
-        AsignacionService.exigirTenedorActivo(tenedor);
-        // Y tampoco por acá se cuela una imagen a nombre de un solo cónyuge:
-        // corregir un período abierto es decir quién la tiene ahora.
-        await AsignacionService.exigirQueNoEsteCasado(input.tenedor);
+      if (input.tenedor !== undefined) {
+        const tenedor = await AsignacionService.exigirTenedor(input.tenedor);
+        // A closed period may perfectly well name somebody who has since left the
+        // Campaña — that is what history is. An open one may not: they would be
+        // holding an image while being absent from every active list.
+        if (seguiraAbierta) {
+          AsignacionService.exigirTenedorActivo(tenedor);
+          // Y tampoco por acá se cuela una imagen a nombre de un solo cónyuge:
+          // corregir un período abierto es decir quién la tiene ahora.
+          await AsignacionService.exigirQueNoEsteCasado(input.tenedor);
+        }
       }
-    }
 
-    const abiertaAt = input.abiertaAt ?? actual.asignacion.abiertaAt;
-    const cerradaAt = input.cerradaAt ?? actual.asignacion.cerradaAt;
+      const abiertaAt = input.abiertaAt ?? actual.asignacion.abiertaAt;
+      const cerradaAt = input.cerradaAt ?? actual.asignacion.cerradaAt;
 
-    if (abiertaAt.getTime() > Date.now()) {
-      throw new ValidacionError(
-        "La fecha de inicio no puede estar en el futuro: una Asignación registra " +
-          "lo que ya pasó."
-      );
-    }
-    if (cerradaAt && cerradaAt.getTime() < abiertaAt.getTime()) {
-      throw new ValidacionError(
-        "La fecha de devolución no puede ser anterior a la de entrega."
-      );
-    }
+      if (abiertaAt.getTime() > Date.now()) {
+        throw new ValidacionError(
+          "La fecha de inicio no puede estar en el futuro: una Asignación registra " +
+            "lo que ya pasó."
+        );
+      }
+      if (cerradaAt && cerradaAt.getTime() < abiertaAt.getTime()) {
+        throw new ValidacionError(
+          "La fecha de devolución no puede ser anterior a la de entrega."
+        );
+      }
 
-    try {
-      const row = await AsignacionRepository.corregir(
-        input.asignacionId,
-        {
-          ...(input.tenedor !== undefined && { tenedor: input.tenedor }),
-          ...(input.abiertaAt !== undefined && { abiertaAt: input.abiertaAt }),
-          ...(input.cerradaAt !== undefined && { cerradaAt: input.cerradaAt }),
-          ...(input.notaApertura !== undefined && {
-            notaApertura: input.notaApertura ?? null,
-          }),
-          ...(input.notaCierre !== undefined && {
-            notaCierre: input.notaCierre ?? null,
-          }),
-        },
-        { corregidaAt: new Date(), corregidaPorId: actor.id }
-      );
-      return AsignacionService.toDTO(row);
-    } catch (error) {
-      throw AsignacionService.traducirConflicto(error, actual.peregrinaIdentificacion);
-    }
+      try {
+        const row = await AsignacionRepository.corregir(
+          input.asignacionId,
+          {
+            ...(input.tenedor !== undefined && { tenedor: input.tenedor }),
+            ...(input.abiertaAt !== undefined && { abiertaAt: input.abiertaAt }),
+            ...(input.cerradaAt !== undefined && { cerradaAt: input.cerradaAt }),
+            ...(input.notaApertura !== undefined && {
+              notaApertura: input.notaApertura ?? null,
+            }),
+            ...(input.notaCierre !== undefined && {
+              notaCierre: input.notaCierre ?? null,
+            }),
+          },
+          { corregidaAt: new Date(), corregidaPorId: actor.id }
+        );
+        return AsignacionService.toDTO(row);
+      } catch (error) {
+        throw AsignacionService.traducirConflicto(error, actual.peregrinaIdentificacion);
+      }
+    });
   }
 
   // ── Helpers privados ───────────────────────────────────────────────────────

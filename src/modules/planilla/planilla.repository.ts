@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { conexion } from "@/db/unidad-de-trabajo";
 import { MisioneroRepository } from "@/modules/misionero/misionero.repository";
 import type { NewMisioneroRow } from "@/modules/misionero/misionero.schema";
 import { PeregrinaRepository } from "@/modules/peregrina/peregrina.repository";
@@ -30,7 +30,7 @@ export interface CargaDePlanilla {
  */
 export class PlanillaRepository {
   static async cargar(carga: CargaDePlanilla): Promise<void> {
-    await db.transaction(async (tx) => {
+    await conexion().transaction(async (tx) => {
       // En este orden por las claves foráneas: la Asignación apunta a los dos.
       await MisioneroRepository.insertarVariosEn(tx, carga.misioneros);
       await PeregrinaRepository.insertarVariasEn(tx, carga.peregrinas);

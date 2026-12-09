@@ -32,6 +32,14 @@ export function fecha(d: Date): string {
   }).format(d);
 }
 
+export function fechaYHora(d: Date): string {
+  return new Intl.DateTimeFormat("es-AR", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: ZONA_HORARIA,
+  }).format(d);
+}
+
 /**
  * The day an instant falls on in Argentina, as `AAAA-MM-DD` — what an
  * `<input type="date">` expects, and what names a file or a cell.

@@ -15,3 +15,4 @@ export * from "../modules/misionero/matrimonio.schema";
 export * from "../modules/peregrina/peregrina.schema";
 export * from "../modules/asignacion/asignacion.schema";
 export * from "../modules/invitacion/invitacion.schema";
+export * from "../modules/cambio/cambio.schema";

@@ -7,7 +7,7 @@ A web-based digital inventory for the Campaña del Rosario. It replaces unorgani
 ## 2. Read these first
 
 - **`CONTEXT.md`** (repo root) — the domain glossary. It is authoritative for vocabulary. Use these exact terms in code, UI copy, and commit messages. Do not invent synonyms.
-- **`docs/adr/`** — twenty-one decisions that are hard to reverse; 0018, 0020 and 0021 are decided and not yet implemented. Read 0001, 0003, 0011 and 0016 before changing authorization, user provisioning or how somebody enters, 0004 before touching charge of a Peregrina, 0005 before touching territory or Modalidad, 0006 before changing how the UI is tested, 0007 before touching a filter, a figure or an index, 0008 before touching pagination or a form's validation timing, 0009 before touching a colour, a typeface or a border, 0010 before touching who a Peregrina is in the charge *of*, 0012 before touching how a Peregrina is identified, 0013 and 0019 before touching a Código's número or a Fecha de consagración, 0014 before touching Extraviada or borrar — a Peregrina has no baja, 0015 before touching a dropdown, a picker or a list's search, and 0017 before touching a planilla — the Excel export or the import. There are no passwords: entering is a link sent to a Buzón, which is a function's shared address and not a person's (ADR 0011, 0016).
+- **`docs/adr/`** — twenty-one decisions that are hard to reverse; 0018 and 0021 are decided and not yet implemented. Read 0020 before adding a table or a write. Read 0001, 0003, 0011 and 0016 before changing authorization, user provisioning or how somebody enters, 0004 before touching charge of a Peregrina, 0005 before touching territory or Modalidad, 0006 before changing how the UI is tested, 0007 before touching a filter, a figure or an index, 0008 before touching pagination or a form's validation timing, 0009 before touching a colour, a typeface or a border, 0010 before touching who a Peregrina is in the charge *of*, 0012 before touching how a Peregrina is identified, 0013 and 0019 before touching a Código's número or a Fecha de consagración, 0014 before touching Extraviada or borrar — a Peregrina has no baja, 0015 before touching a dropdown, a picker or a list's search, and 0017 before touching a planilla — the Excel export or the import. There are no passwords: entering is a link sent to a Buzón, which is a function's shared address and not a person's (ADR 0011, 0016).
 - **`docs/PRODUCTION-PLAN.md`** — current state, phases, and open questions.
 
 ## 3. Tech stack
@@ -27,8 +27,8 @@ A web-based digital inventory for the Campaña del Rosario. It replaces unorgani
 Router–service–repository, one module per entity under `src/modules/<entity>/`:
 
 - **`*.router.ts`** — Next.js server actions. Resolves the Actor, delegates, revalidates cache. No business logic.
-- **`*.service.ts`** — all business rules. Takes an `Actor` as its first parameter, always, and asks `capacidades` what that Actor's rol may write.
-- **`*.repository.ts`** — Drizzle queries only. No rules, no permission checks. Excludes soft-deleted rows by default.
+- **`*.service.ts`** — all business rules. Takes an `Actor` as its first parameter, always, and asks `capacidades` what that Actor's rol may write. Every write wraps its body in `enNombreDe(actor, …)`: one transaction, signed for the registro de cambios (ADR 0020). A write outside it lands in `cambio` with no Usuario.
+- **`*.repository.ts`** — Drizzle queries only. No rules, no permission checks. Excludes soft-deleted rows by default. Runs its SQL on `conexion()`, never on `db`, so a read inside a write sees that write.
 - **`*.schema.ts`** — Drizzle table and enum definitions.
 - **`*.types.ts`** — DTOs and input types. Never leak Drizzle row types past the service.
 

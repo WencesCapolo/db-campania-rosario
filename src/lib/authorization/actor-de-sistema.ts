@@ -1,3 +1,4 @@
+import { enNombreDe } from "@/db/unidad-de-trabajo";
 import { UserRepository } from "@/modules/user/user.repository";
 import type { CurrentUser } from "@/modules/user/user.types";
 
@@ -30,10 +31,12 @@ export const ACTOR_DE_SISTEMA: CurrentUser = {
  * that writes records needs its Actor to exist as a row. Idempotent.
  */
 export async function asegurarActorDeSistema(): Promise<CurrentUser> {
-  await UserRepository.upsert({
-    id: ID_ACTOR_DE_SISTEMA,
-    role: "admin",
-    createdById: null,
-  });
+  await enNombreDe(ACTOR_DE_SISTEMA, () =>
+    UserRepository.upsert({
+      id: ID_ACTOR_DE_SISTEMA,
+      role: "admin",
+      createdById: null,
+    })
+  );
   return ACTOR_DE_SISTEMA;
 }

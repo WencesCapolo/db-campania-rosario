@@ -1,3 +1,4 @@
+import { enNombreDe } from "@/db/unidad-de-trabajo";
 import {
   MatrimonioRepository,
   type MatrimonioConEsposos,
@@ -68,48 +69,50 @@ export class MatrimonioService {
     actor: CurrentUser,
     input: CreateMatrimonioInput
   ): Promise<MatrimonioDTO> {
-    const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
+    return enNombreDe(actor, async () => {
+      const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
 
-    // What the household shares, and only that: the territory is the invariant
-    // spouse A's row is read for, and the Centro is one place. The teléfono is
-    // *not* here — each spouse has their own, both optional.
-    const comunes = {
-      estado: "activo" as const,
-      diocesisLocalidadId: territorio.diocesis.id,
-      centroTipo: input.centroTipo ?? null,
-      centroNombre: input.centroNombre ?? null,
-      resumenesAnuales: "{}",
-      createdById: actor.id,
-    };
-
-    const id = await MatrimonioRepository.crear({
-      esposoA: {
-        ...comunes,
-        nombre: input.nombreA,
-        apellido: input.apellidoA,
-        telefono: input.telefonoA ?? null,
-        whatsapp: input.whatsappA ?? null,
-        email: input.emailA ?? null,
-        fechaConsagracion: input.fechaConsagracionA ?? null,
-      },
-      esposoB: {
-        ...comunes,
-        nombre: input.nombreB,
-        apellido: input.apellidoB,
-        telefono: input.telefonoB ?? null,
-        whatsapp: input.whatsappB ?? null,
-        email: input.emailB ?? null,
-        fechaConsagracion: input.fechaConsagracionB ?? null,
-      },
-      matrimonio: {
-        estado: "activo",
+      // What the household shares, and only that: the territory is the invariant
+      // spouse A's row is read for, and the Centro is one place. The teléfono is
+      // *not* here — each spouse has their own, both optional.
+      const comunes = {
+        estado: "activo" as const,
+        diocesisLocalidadId: territorio.diocesis.id,
         centroTipo: input.centroTipo ?? null,
         centroNombre: input.centroNombre ?? null,
+        resumenesAnuales: "{}",
         createdById: actor.id,
-      },
-    });
+      };
 
-    return MatrimonioService.leerUno(id);
+      const id = await MatrimonioRepository.crear({
+        esposoA: {
+          ...comunes,
+          nombre: input.nombreA,
+          apellido: input.apellidoA,
+          telefono: input.telefonoA ?? null,
+          whatsapp: input.whatsappA ?? null,
+          email: input.emailA ?? null,
+          fechaConsagracion: input.fechaConsagracionA ?? null,
+        },
+        esposoB: {
+          ...comunes,
+          nombre: input.nombreB,
+          apellido: input.apellidoB,
+          telefono: input.telefonoB ?? null,
+          whatsapp: input.whatsappB ?? null,
+          email: input.emailB ?? null,
+          fechaConsagracion: input.fechaConsagracionB ?? null,
+        },
+        matrimonio: {
+          estado: "activo",
+          centroTipo: input.centroTipo ?? null,
+          centroNombre: input.centroNombre ?? null,
+          createdById: actor.id,
+        },
+      });
+
+      return MatrimonioService.leerUno(id);
+    });
   }
 
   /**
@@ -125,77 +128,79 @@ export class MatrimonioService {
     id: string,
     input: UpdateMatrimonioInput
   ): Promise<MatrimonioDTO> {
-    const actual = await MatrimonioService.exigirExistente(id);
+    return enNombreDe(actor, async () => {
+      const actual = await MatrimonioService.exigirExistente(id);
 
-    let destino: string | undefined;
-    if (input.diocesisLocalidadId !== undefined) {
-      // Re-sending the household's own Diócesis still writes it — that is what
-      // mends two spouses who drifted apart — but only a move is checked.
-      if (
-        input.diocesisLocalidadId !==
-        actual.esposoA.misionero.diocesisLocalidadId
-      ) {
-        await exigirDiocesisVigente(input.diocesisLocalidadId);
+      let destino: string | undefined;
+      if (input.diocesisLocalidadId !== undefined) {
+        // Re-sending the household's own Diócesis still writes it — that is what
+        // mends two spouses who drifted apart — but only a move is checked.
+        if (
+          input.diocesisLocalidadId !==
+          actual.esposoA.misionero.diocesisLocalidadId
+        ) {
+          await exigirDiocesisVigente(input.diocesisLocalidadId);
+        }
+        destino = input.diocesisLocalidadId;
       }
-      destino = input.diocesisLocalidadId;
-    }
 
-    const territorial =
-      destino !== undefined ? { diocesisLocalidadId: destino } : {};
+      const territorial =
+        destino !== undefined ? { diocesisLocalidadId: destino } : {};
 
-    await MatrimonioRepository.actualizar(id, {
-      matrimonio: {
-        ...(input.estado !== undefined && { estado: input.estado }),
-        ...(input.centroTipo !== undefined && {
-          centroTipo: input.centroTipo ?? null,
-        }),
-        ...(input.centroNombre !== undefined && {
-          centroNombre: input.centroNombre ?? null,
-        }),
-      },
-      esposoA: {
-        id: actual.esposoA.misionero.id,
-        cambios: {
-          ...territorial,
-          ...(input.nombreA !== undefined && { nombre: input.nombreA }),
-          ...(input.apellidoA !== undefined && { apellido: input.apellidoA }),
-          ...(input.telefonoA !== undefined && {
-            telefono: input.telefonoA ?? null,
+      await MatrimonioRepository.actualizar(id, {
+        matrimonio: {
+          ...(input.estado !== undefined && { estado: input.estado }),
+          ...(input.centroTipo !== undefined && {
+            centroTipo: input.centroTipo ?? null,
           }),
-          ...(input.whatsappA !== undefined && {
-            whatsapp: input.whatsappA ?? null,
-          }),
-          ...(input.emailA !== undefined && {
-            email: input.emailA ?? null,
-          }),
-          ...(input.fechaConsagracionA !== undefined && {
-            fechaConsagracion: input.fechaConsagracionA ?? null,
+          ...(input.centroNombre !== undefined && {
+            centroNombre: input.centroNombre ?? null,
           }),
         },
-      },
-      esposoB: {
-        id: actual.esposoB.misionero.id,
-        cambios: {
-          ...territorial,
-          ...(input.nombreB !== undefined && { nombre: input.nombreB }),
-          ...(input.apellidoB !== undefined && { apellido: input.apellidoB }),
-          ...(input.telefonoB !== undefined && {
-            telefono: input.telefonoB ?? null,
-          }),
-          ...(input.whatsappB !== undefined && {
-            whatsapp: input.whatsappB ?? null,
-          }),
-          ...(input.emailB !== undefined && {
-            email: input.emailB ?? null,
-          }),
-          ...(input.fechaConsagracionB !== undefined && {
-            fechaConsagracion: input.fechaConsagracionB ?? null,
-          }),
+        esposoA: {
+          id: actual.esposoA.misionero.id,
+          cambios: {
+            ...territorial,
+            ...(input.nombreA !== undefined && { nombre: input.nombreA }),
+            ...(input.apellidoA !== undefined && { apellido: input.apellidoA }),
+            ...(input.telefonoA !== undefined && {
+              telefono: input.telefonoA ?? null,
+            }),
+            ...(input.whatsappA !== undefined && {
+              whatsapp: input.whatsappA ?? null,
+            }),
+            ...(input.emailA !== undefined && {
+              email: input.emailA ?? null,
+            }),
+            ...(input.fechaConsagracionA !== undefined && {
+              fechaConsagracion: input.fechaConsagracionA ?? null,
+            }),
+          },
         },
-      },
+        esposoB: {
+          id: actual.esposoB.misionero.id,
+          cambios: {
+            ...territorial,
+            ...(input.nombreB !== undefined && { nombre: input.nombreB }),
+            ...(input.apellidoB !== undefined && { apellido: input.apellidoB }),
+            ...(input.telefonoB !== undefined && {
+              telefono: input.telefonoB ?? null,
+            }),
+            ...(input.whatsappB !== undefined && {
+              whatsapp: input.whatsappB ?? null,
+            }),
+            ...(input.emailB !== undefined && {
+              email: input.emailB ?? null,
+            }),
+            ...(input.fechaConsagracionB !== undefined && {
+              fechaConsagracion: input.fechaConsagracionB ?? null,
+            }),
+          },
+        },
+      });
+
+      return MatrimonioService.leerUno(id);
     });
-
-    return MatrimonioService.leerUno(id);
   }
 
   /**
@@ -222,20 +227,22 @@ export class MatrimonioService {
    * in the couple's house.
    */
   static async baja(actor: CurrentUser, id: string): Promise<MatrimonioDTO> {
-    const actual = await MatrimonioService.exigirExistente(id);
+    return enNombreDe(actor, async () => {
+      const actual = await MatrimonioService.exigirExistente(id);
 
-    const pendientes =
-      await AsignacionRepository.findAbiertasDeMatrimonio(id);
-    if (pendientes.length > 0) {
-      throw new ConflictoError(
-        MatrimonioService.mensajeDePendientes(actual, pendientes)
-      );
-    }
+      const pendientes =
+        await AsignacionRepository.findAbiertasDeMatrimonio(id);
+      if (pendientes.length > 0) {
+        throw new ConflictoError(
+          MatrimonioService.mensajeDePendientes(actual, pendientes)
+        );
+      }
 
-    const row = await MatrimonioRepository.darDeBaja(id);
-    if (!row) throw new ConflictoError("Ese Matrimonio ya estaba dado de baja.");
+      const row = await MatrimonioRepository.darDeBaja(id);
+      if (!row) throw new ConflictoError("Ese Matrimonio ya estaba dado de baja.");
 
-    return MatrimonioService.leerUno(id);
+      return MatrimonioService.leerUno(id);
+    });
   }
 
   // ── Helpers privados ───────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { enNombreDe } from "@/db/unidad-de-trabajo";
 import {
   PeregrinaRepository,
   codigoRepetidoEn,
@@ -166,46 +167,48 @@ export class PeregrinaService {
     actor: CurrentUser,
     input: CreatePeregrinaInput
   ): Promise<PeregrinaDTO> {
-    const operacion = "PeregrinaService.create";
+    return enNombreDe(actor, async () => {
+      const operacion = "PeregrinaService.create";
 
-    const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
+      const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
 
-    exigirModalidad(actor, input.modalidad, operacion);
+      exigirModalidad(actor, input.modalidad, operacion);
 
-    // Three ways in. A typed número makes the Código from it — ADR 0013. An
-    // image that already carries a Numeración anterior and no número is
-    // registered by it, and no número is spent: a Código nobody wrote on the
-    // image identifies nothing (ADR 0012). Neither: the next free número.
-    const codigo =
-      input.numero !== undefined
-        ? await PeregrinaService.codigoEscrito(
-            territorio.provincia,
-            input.modalidad,
-            input.numero
-          )
-        : input.numeracionAnterior !== undefined
-          ? {}
-          : await PeregrinaService.codigoNuevo(
+      // Three ways in. A typed número makes the Código from it — ADR 0013. An
+      // image that already carries a Numeración anterior and no número is
+      // registered by it, and no número is spent: a Código nobody wrote on the
+      // image identifies nothing (ADR 0012). Neither: the next free número.
+      const codigo =
+        input.numero !== undefined
+          ? await PeregrinaService.codigoEscrito(
               territorio.provincia,
-              input.modalidad
-            );
+              input.modalidad,
+              input.numero
+            )
+          : input.numeracionAnterior !== undefined
+            ? {}
+            : await PeregrinaService.codigoNuevo(
+                territorio.provincia,
+                input.modalidad
+              );
 
-    const row = await PeregrinaService.conCodigoUnico(() =>
-      PeregrinaRepository.create({
-        ...codigo,
-        ...(input.numeracionAnterior !== undefined && {
-          numeracionAnterior: input.numeracionAnterior,
-        }),
-        fechaConsagracion: input.fechaConsagracion ?? null,
-        tipo: input.tipo,
-        estado: "activa",
-        modalidad: input.modalidad,
-        diocesisLocalidadId: territorio.diocesis.id,
-        createdById: actor.id,
-      })
-    );
+      const row = await PeregrinaService.conCodigoUnico(() =>
+        PeregrinaRepository.create({
+          ...codigo,
+          ...(input.numeracionAnterior !== undefined && {
+            numeracionAnterior: input.numeracionAnterior,
+          }),
+          fechaConsagracion: input.fechaConsagracion ?? null,
+          tipo: input.tipo,
+          estado: "activa",
+          modalidad: input.modalidad,
+          diocesisLocalidadId: territorio.diocesis.id,
+          createdById: actor.id,
+        })
+      );
 
-    return PeregrinaService.toDTO(row);
+      return PeregrinaService.toDTO(row);
+    });
   }
 
   /**
@@ -223,38 +226,40 @@ export class PeregrinaService {
     id: string,
     numero?: number
   ): Promise<PeregrinaDTO> {
-    const operacion = "PeregrinaService.generarCodigo";
+    return enNombreDe(actor, async () => {
+      const operacion = "PeregrinaService.generarCodigo";
 
-    const actual = await PeregrinaService.exigirExistente(id);
-    exigirModalidad(actor, actual.peregrina.modalidad, operacion);
-    if (actual.peregrina.codigo !== null) {
-      throw new ConflictoError(
-        `Esa Peregrina ya tiene el Código ${actual.peregrina.codigo}.`
+      const actual = await PeregrinaService.exigirExistente(id);
+      exigirModalidad(actor, actual.peregrina.modalidad, operacion);
+      if (actual.peregrina.codigo !== null) {
+        throw new ConflictoError(
+          `Esa Peregrina ya tiene el Código ${actual.peregrina.codigo}.`
+        );
+      }
+
+      // A número typed by whoever is holding the image, or the next free one.
+      const { codigo, codigoNum } =
+        numero !== undefined
+          ? await PeregrinaService.codigoEscrito(
+              actual.provincia,
+              actual.peregrina.modalidad,
+              numero
+            )
+          : await PeregrinaService.codigoNuevo(
+              actual.provincia,
+              actual.peregrina.modalidad
+            );
+      const row = await PeregrinaService.conCodigoUnico(() =>
+        PeregrinaRepository.ponerCodigo(id, codigo, codigoNum)
       );
-    }
+      if (!row) {
+        throw new ConflictoError(
+          "Otra persona acaba de generarle un Código a esa Peregrina."
+        );
+      }
 
-    // A número typed by whoever is holding the image, or the next free one.
-    const { codigo, codigoNum } =
-      numero !== undefined
-        ? await PeregrinaService.codigoEscrito(
-            actual.provincia,
-            actual.peregrina.modalidad,
-            numero
-          )
-        : await PeregrinaService.codigoNuevo(
-            actual.provincia,
-            actual.peregrina.modalidad
-          );
-    const row = await PeregrinaService.conCodigoUnico(() =>
-      PeregrinaRepository.ponerCodigo(id, codigo, codigoNum)
-    );
-    if (!row) {
-      throw new ConflictoError(
-        "Otra persona acaba de generarle un Código a esa Peregrina."
-      );
-    }
-
-    return PeregrinaService.leerUna(id);
+      return PeregrinaService.leerUna(id);
+    });
   }
 
   /** The next Código for a Provincia and Modalidad, with the número it spends. */
@@ -323,74 +328,76 @@ export class PeregrinaService {
     id: string,
     input: UpdatePeregrinaInput
   ): Promise<PeregrinaDTO> {
-    const operacion = "PeregrinaService.update";
+    return enNombreDe(actor, async () => {
+      const operacion = "PeregrinaService.update";
 
-    const actual = await PeregrinaService.exigirExistente(id);
+      const actual = await PeregrinaService.exigirExistente(id);
 
-    // Both ends: the Modalidad the image has, and the one it is being given
-    // (ADR 0016).
-    exigirModalidad(actor, actual.peregrina.modalidad, operacion);
-    if (input.modalidad !== undefined) {
-      exigirModalidad(actor, input.modalidad, operacion);
-    }
+      // Both ends: the Modalidad the image has, and the one it is being given
+      // (ADR 0016).
+      exigirModalidad(actor, actual.peregrina.modalidad, operacion);
+      if (input.modalidad !== undefined) {
+        exigirModalidad(actor, input.modalidad, operacion);
+      }
 
-    let provincia = actual.provincia;
-    if (
-      input.diocesisLocalidadId !== undefined &&
-      input.diocesisLocalidadId !== actual.peregrina.diocesisLocalidadId
-    ) {
-      const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
-      provincia = territorio.provincia;
-    }
+      let provincia = actual.provincia;
+      if (
+        input.diocesisLocalidadId !== undefined &&
+        input.diocesisLocalidadId !== actual.peregrina.diocesisLocalidadId
+      ) {
+        const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
+        provincia = territorio.provincia;
+      }
 
-    // The Código is not recomposed when the territory or the Modalidad change.
-    // It is written on the image; the system follows reality, not the other way
-    // around. Only a número typed in the edit composes a new one, from the
-    // Provincia and Modalidad the image ends up with — ADR 0013.
-    const modalidad = input.modalidad ?? actual.peregrina.modalidad;
-    const codigo =
-      input.numero === undefined
-        ? {}
-        : input.numero === null
-          ? { codigo: null, codigoNum: null }
-          : await PeregrinaService.codigoEscrito(
-              provincia,
-              modalidad,
-              input.numero,
-              id
-            );
+      // The Código is not recomposed when the territory or the Modalidad change.
+      // It is written on the image; the system follows reality, not the other way
+      // around. Only a número typed in the edit composes a new one, from the
+      // Provincia and Modalidad the image ends up with — ADR 0013.
+      const modalidad = input.modalidad ?? actual.peregrina.modalidad;
+      const codigo =
+        input.numero === undefined
+          ? {}
+          : input.numero === null
+            ? { codigo: null, codigoNum: null }
+            : await PeregrinaService.codigoEscrito(
+                provincia,
+                modalidad,
+                input.numero,
+                id
+              );
 
-    const numeracionAnterior =
-      input.numeracionAnterior !== undefined
-        ? input.numeracionAnterior
-        : actual.peregrina.numeracionAnterior;
-    const quedaCodigo =
-      "codigo" in codigo ? codigo.codigo : actual.peregrina.codigo;
-    if (quedaCodigo === null && numeracionAnterior === null) {
-      throw new ValidacionError(
-        "La imagen tiene que quedar con un Código o con su numeración anterior."
+      const numeracionAnterior =
+        input.numeracionAnterior !== undefined
+          ? input.numeracionAnterior
+          : actual.peregrina.numeracionAnterior;
+      const quedaCodigo =
+        "codigo" in codigo ? codigo.codigo : actual.peregrina.codigo;
+      if (quedaCodigo === null && numeracionAnterior === null) {
+        throw new ValidacionError(
+          "La imagen tiene que quedar con un Código o con su numeración anterior."
+        );
+      }
+
+      const row = await PeregrinaService.conCodigoUnico(() =>
+        PeregrinaRepository.update(id, {
+        ...codigo,
+        ...(input.numeracionAnterior !== undefined && {
+          numeracionAnterior: input.numeracionAnterior,
+        }),
+        ...(input.fechaConsagracion !== undefined && {
+          fechaConsagracion: input.fechaConsagracion ?? null,
+        }),
+        ...(input.tipo !== undefined && { tipo: input.tipo }),
+        ...(input.estado !== undefined && { estado: input.estado }),
+        ...(input.modalidad !== undefined && { modalidad: input.modalidad }),
+        ...(input.diocesisLocalidadId !== undefined && {
+          diocesisLocalidadId: input.diocesisLocalidadId,
+        }),
+        })
       );
-    }
 
-    const row = await PeregrinaService.conCodigoUnico(() =>
-      PeregrinaRepository.update(id, {
-      ...codigo,
-      ...(input.numeracionAnterior !== undefined && {
-        numeracionAnterior: input.numeracionAnterior,
-      }),
-      ...(input.fechaConsagracion !== undefined && {
-        fechaConsagracion: input.fechaConsagracion ?? null,
-      }),
-      ...(input.tipo !== undefined && { tipo: input.tipo }),
-      ...(input.estado !== undefined && { estado: input.estado }),
-      ...(input.modalidad !== undefined && { modalidad: input.modalidad }),
-      ...(input.diocesisLocalidadId !== undefined && {
-        diocesisLocalidadId: input.diocesisLocalidadId,
-      }),
-      })
-    );
-
-    return PeregrinaService.toDTO(row);
+      return PeregrinaService.toDTO(row);
+    });
   }
 
   /**
@@ -404,14 +411,16 @@ export class PeregrinaService {
    * to. An image that is only lost is not borrada — its Estado is Extraviada.
    */
   static async borrar(actor: CurrentUser, id: string): Promise<void> {
-    const operacion = "PeregrinaService.borrar";
+    return enNombreDe(actor, async () => {
+      const operacion = "PeregrinaService.borrar";
 
-    const actual = await PeregrinaService.exigirExistente(id);
-    exigirModalidad(actor, actual.peregrina.modalidad, operacion);
+      const actual = await PeregrinaService.exigirExistente(id);
+      exigirModalidad(actor, actual.peregrina.modalidad, operacion);
 
-    if (!(await PeregrinaRepository.borrar(id))) {
-      throw new NoEncontradoError("No existe esa Peregrina.");
-    }
+      if (!(await PeregrinaRepository.borrar(id))) {
+        throw new NoEncontradoError("No existe esa Peregrina.");
+      }
+    });
   }
 
   /** Reads a row back after a write, by primary key. */

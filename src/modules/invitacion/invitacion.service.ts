@@ -1,3 +1,4 @@
+import { enNombreDe } from "@/db/unidad-de-trabajo";
 import { InvitacionRepository } from "./invitacion.repository";
 import type { InvitacionRow } from "./invitacion.schema";
 import type {
@@ -85,81 +86,85 @@ export class InvitacionService {
     actor: CurrentUser,
     input: InvitarInput
   ): Promise<InvitacionDTO> {
-    const operacion = "InvitacionService.invitar";
-    InvitacionService.exigirPuedeInvitar(actor, operacion);
+    return enNombreDe(actor, async () => {
+      const operacion = "InvitacionService.invitar";
+      InvitacionService.exigirPuedeInvitar(actor, operacion);
 
-    // Normalised here and not only in the Zod schema. An invitation is matched
-    // to an identity by email and nothing else, so both sides of that comparison
-    // have to be the same string — and the rule belongs to the layer that owns
-    // the matching, not to one particular boundary that happens to call it.
-    const email = normalizarEmail(input.email);
-    if (!email) throw new ValidacionError("El email es obligatorio.");
+      // Normalised here and not only in the Zod schema. An invitation is matched
+      // to an identity by email and nothing else, so both sides of that comparison
+      // have to be the same string — and the rule belongs to the layer that owns
+      // the matching, not to one particular boundary that happens to call it.
+      const email = normalizarEmail(input.email);
+      if (!email) throw new ValidacionError("El email es obligatorio.");
 
-    if (!administraRol(actor.role, input.rol)) {
-      registrarDenegacion({
-        actor,
-        operacion,
-        motivo: `intento de invitar al rol ${input.rol}`,
+      if (!administraRol(actor.role, input.rol)) {
+        registrarDenegacion({
+          actor,
+          operacion,
+          motivo: `intento de invitar al rol ${input.rol}`,
+        });
+        throw new NoAutorizadoError(
+          "No podés invitar a alguien con ese rol: sólo podés invitar por debajo del tuyo."
+        );
+      }
+
+      // An invitation whose person already has access is not an invitation.
+      const existente = await UserRepository.findPorEmail(email);
+      if (existente) {
+        throw new ConflictoError(`${email} ya tiene un usuario en el sistema.`);
+      }
+
+      const pendiente = await InvitacionRepository.findPendientePorEmail(email);
+      if (pendiente) {
+        throw new ConflictoError(`Ya hay una invitación pendiente para ${email}.`);
+      }
+
+      const row = await InvitacionRepository.create({
+        email,
+        rol: input.rol,
+        invitadaPorId: actor.id,
       });
-      throw new NoAutorizadoError(
-        "No podés invitar a alguien con ese rol: sólo podés invitar por debajo del tuyo."
-      );
-    }
 
-    // An invitation whose person already has access is not an invitation.
-    const existente = await UserRepository.findPorEmail(email);
-    if (existente) {
-      throw new ConflictoError(`${email} ya tiene un usuario en el sistema.`);
-    }
-
-    const pendiente = await InvitacionRepository.findPendientePorEmail(email);
-    if (pendiente) {
-      throw new ConflictoError(`Ya hay una invitación pendiente para ${email}.`);
-    }
-
-    const row = await InvitacionRepository.create({
-      email,
-      rol: input.rol,
-      invitadaPorId: actor.id,
+      return InvitacionService.toDTO(row);
     });
-
-    return InvitacionService.toDTO(row);
   }
 
   /** User story 14 — a mistake must not be allowed to become an account. */
   static async revocar(actor: CurrentUser, id: string): Promise<InvitacionDTO> {
-    const operacion = "InvitacionService.revocar";
-    InvitacionService.exigirPuedeInvitar(actor, operacion);
+    return enNombreDe(actor, async () => {
+      const operacion = "InvitacionService.revocar";
+      InvitacionService.exigirPuedeInvitar(actor, operacion);
 
-    const actual = await InvitacionRepository.findById(id);
-    if (!actual) {
-      registrarDenegacion({
-        actor,
-        operacion,
-        motivo: "invitación inexistente",
-      });
-      throw new NoEncontradoError("No existe esa invitación.");
-    }
+      const actual = await InvitacionRepository.findById(id);
+      if (!actual) {
+        registrarDenegacion({
+          actor,
+          operacion,
+          motivo: "invitación inexistente",
+        });
+        throw new NoEncontradoError("No existe esa invitación.");
+      }
 
-    if (!administraRol(actor.role, actual.rol)) {
-      registrarDenegacion({
-        actor,
-        operacion,
-        motivo: `intento de revocar una invitación al rol ${actual.rol}`,
-      });
-      throw new NoAutorizadoError(
-        "No podés revocar una invitación a un rol que no podés administrar."
-      );
-    }
+      if (!administraRol(actor.role, actual.rol)) {
+        registrarDenegacion({
+          actor,
+          operacion,
+          motivo: `intento de revocar una invitación al rol ${actual.rol}`,
+        });
+        throw new NoAutorizadoError(
+          "No podés revocar una invitación a un rol que no podés administrar."
+        );
+      }
 
-    const row = await InvitacionRepository.marcarRevocada(id);
-    if (!row) {
-      throw new ConflictoError(
-        "Esa invitación ya fue aceptada o revocada."
-      );
-    }
+      const row = await InvitacionRepository.marcarRevocada(id);
+      if (!row) {
+        throw new ConflictoError(
+          "Esa invitación ya fue aceptada o revocada."
+        );
+      }
 
-    return InvitacionService.toDTO(row);
+      return InvitacionService.toDTO(row);
+    });
   }
 
   /**
@@ -186,21 +191,23 @@ export class InvitacionService {
   static async aceptarSiHayPendiente(
     identidad: Identidad
   ): Promise<boolean> {
-    const email = normalizarEmail(identidad.email);
-    if (!email) return false;
+    return enNombreDe({ id: identidad.id }, async () => {
+      const email = normalizarEmail(identidad.email);
+      if (!email) return false;
 
-    const pendiente = await InvitacionRepository.findPendientePorEmail(email);
-    if (!pendiente) return false;
+      const pendiente = await InvitacionRepository.findPendientePorEmail(email);
+      if (!pendiente) return false;
 
-    await UserRepository.upsert({
-      id: identidad.id,
-      role: pendiente.rol,
-      createdById: pendiente.invitadaPorId,
+      await UserRepository.upsert({
+        id: identidad.id,
+        role: pendiente.rol,
+        createdById: pendiente.invitadaPorId,
+      });
+
+      await InvitacionRepository.marcarAceptada(pendiente.id, identidad.id);
+
+      return true;
     });
-
-    await InvitacionRepository.marcarAceptada(pendiente.id, identidad.id);
-
-    return true;
   }
 }
 

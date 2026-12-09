@@ -1,3 +1,4 @@
+import { enNombreDe } from "@/db/unidad-de-trabajo";
 import { UserRepository, type UsuarioConIdentidad } from "./user.repository";
 import type { Role } from "./user.schema";
 import type {
@@ -238,24 +239,26 @@ export class UserService {
     targetId: string,
     input: ActualizarUsuarioInput
   ): Promise<UserDTO> {
-    const operacion = "UserService.actualizar";
-    UserService.exigirPuedeAdministrarAlguien(actor, operacion);
+    return enNombreDe(actor, async () => {
+      const operacion = "UserService.actualizar";
+      UserService.exigirPuedeAdministrarAlguien(actor, operacion);
 
-    // Now that an admin manages other admins, an admin could otherwise demote
-    // themselves — and the last admin doing it leaves nobody who can undo it.
-    if (targetId === actor.id) {
-      throw new ValidacionError("No podés cambiar tu propio rol.");
-    }
+      // Now that an admin manages other admins, an admin could otherwise demote
+      // themselves — and the last admin doing it leaves nobody who can undo it.
+      if (targetId === actor.id) {
+        throw new ValidacionError("No podés cambiar tu propio rol.");
+      }
 
-    const actual = await UserService.exigirExistente(actor, targetId, operacion);
+      const actual = await UserService.exigirExistente(actor, targetId, operacion);
 
-    UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
-    UserService.exigirPuedeAdministrar(actor, input.rol, operacion);
+      UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
+      UserService.exigirPuedeAdministrar(actor, input.rol, operacion);
 
-    const row = await UserRepository.update(targetId, { role: input.rol });
-    if (!row) throw new NoEncontradoError("No existe ese usuario.");
+      const row = await UserRepository.update(targetId, { role: input.rol });
+      if (!row) throw new NoEncontradoError("No existe ese usuario.");
 
-    return UserService.leerUno(targetId);
+      return UserService.leerUno(targetId);
+    });
   }
 
   /**
@@ -269,46 +272,50 @@ export class UserService {
     actor: CurrentUser,
     targetId: string
   ): Promise<UserDTO> {
-    const operacion = "UserService.darDeBaja";
-    UserService.exigirPuedeAdministrarAlguien(actor, operacion);
+    return enNombreDe(actor, async () => {
+      const operacion = "UserService.darDeBaja";
+      UserService.exigirPuedeAdministrarAlguien(actor, operacion);
 
-    if (targetId === actor.id) {
-      throw new ValidacionError("No podés darte de baja a vos mismo.");
-    }
+      if (targetId === actor.id) {
+        throw new ValidacionError("No podés darte de baja a vos mismo.");
+      }
 
-    // Includes bajas, so somebody already dado de baja is reported as such
-    // rather than as missing — "no existe" would be a lie the operator has to
-    // debug.
-    const actual = await UserService.exigirExistente(
-      actor,
-      targetId,
-      operacion,
-      { incluirBajas: true }
-    );
-    UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
+      // Includes bajas, so somebody already dado de baja is reported as such
+      // rather than as missing — "no existe" would be a lie the operator has to
+      // debug.
+      const actual = await UserService.exigirExistente(
+        actor,
+        targetId,
+        operacion,
+        { incluirBajas: true }
+      );
+      UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
 
-    const row = await UserRepository.darDeBaja(targetId);
-    if (!row) throw new ConflictoError("Ese usuario ya estaba dado de baja.");
+      const row = await UserRepository.darDeBaja(targetId);
+      if (!row) throw new ConflictoError("Ese usuario ya estaba dado de baja.");
 
-    return UserService.leerUno(targetId, { incluirBajas: true });
+      return UserService.leerUno(targetId, { incluirBajas: true });
+    });
   }
 
   static async reactivar(
     actor: CurrentUser,
     targetId: string
   ): Promise<UserDTO> {
-    const operacion = "UserService.reactivar";
-    UserService.exigirPuedeAdministrarAlguien(actor, operacion);
+    return enNombreDe(actor, async () => {
+      const operacion = "UserService.reactivar";
+      UserService.exigirPuedeAdministrarAlguien(actor, operacion);
 
-    const actual = await UserService.exigirExistente(actor, targetId, operacion, {
-      incluirBajas: true,
+      const actual = await UserService.exigirExistente(actor, targetId, operacion, {
+        incluirBajas: true,
+      });
+      UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
+
+      const row = await UserRepository.reactivar(targetId);
+      if (!row) throw new ConflictoError("Ese usuario no estaba dado de baja.");
+
+      return UserService.leerUno(targetId);
     });
-    UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
-
-    const row = await UserRepository.reactivar(targetId);
-    if (!row) throw new ConflictoError("Ese usuario no estaba dado de baja.");
-
-    return UserService.leerUno(targetId);
   }
 
   // ── Helpers privados ─────────────────────────────────────────────

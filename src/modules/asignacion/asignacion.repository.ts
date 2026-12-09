@@ -1,4 +1,5 @@
-import { db, type Transaccion } from "@/db";
+import type { Transaccion } from "@/db";
+import { conexion } from "@/db/unidad-de-trabajo";
 import {
   and,
   asc,
@@ -96,7 +97,7 @@ const esposoB = alias(misionero, "esposo_b");
 const diocesisDelMatrimonio = alias(diocesisLocalidad, "diocesis_matrimonio");
 
 function completa() {
-  return db
+  return conexion()
     .select({
       asignacion,
       peregrinaIdentificacion: IDENTIFICACION,
@@ -393,12 +394,12 @@ async function tenedoresPorTenencia(
   filtros: FiltrosTerritoriales,
   tenencia: "con" | "sin"
 ): Promise<TenedorResueltoDTO[]> {
-  const abiertaDeLaPersona = db
+  const abiertaDeLaPersona = conexion()
     .select({ uno: sql`1` })
     .from(asignacion)
     .where(and(abierta, eq(asignacion.misioneroId, misionero.id)));
 
-  const abiertaDeLaPareja = db
+  const abiertaDeLaPareja = conexion()
     .select({ uno: sql`1` })
     .from(asignacion)
     .where(and(abierta, eq(asignacion.matrimonioId, matrimonio.id)));
@@ -431,7 +432,7 @@ async function tenedoresPorTenencia(
   ].filter((f) => f !== undefined);
 
   const [personas, parejas] = await Promise.all([
-    db
+    conexion()
       .select({
         id: misionero.id,
         nombre: misionero.nombre,
@@ -445,7 +446,7 @@ async function tenedoresPorTenencia(
       )
       .where(and(...dePersonas)),
 
-    db
+    conexion()
       .select({
         id: matrimonio.id,
         bajaAt: matrimonio.bajaAt,
@@ -527,7 +528,7 @@ export class AsignacionRepository {
     t: Tenedor
   ): Promise<TenedorResueltoDTO | undefined> {
     if (t.tipo === "persona") {
-      const [fila] = await db
+      const [fila] = await conexion()
         .select({
           id: misionero.id,
           nombre: misionero.nombre,
@@ -540,7 +541,7 @@ export class AsignacionRepository {
       return fila && personaResuelta(fila);
     }
 
-    const [fila] = await db
+    const [fila] = await conexion()
       .select({
         id: matrimonio.id,
         bajaAt: matrimonio.bajaAt,
@@ -694,7 +695,7 @@ export class AsignacionRepository {
         : undefined,
     ].filter((f) => f !== undefined);
 
-    const filas = await db
+    const filas = await conexion()
       .select({
         misioneroId: asignacion.misioneroId,
         matrimonioId: asignacion.matrimonioId,
@@ -733,7 +734,7 @@ export class AsignacionRepository {
   static async findPeregrinasNuncaAsignadas(): Promise<
     { id: string; identificacion: string }[]
   > {
-    return db
+    return conexion()
       .select({ id: peregrina.id, identificacion: IDENTIFICACION })
       .from(peregrina)
       .leftJoin(asignacion, eq(asignacion.peregrinaId, peregrina.id))
@@ -798,7 +799,7 @@ export class AsignacionRepository {
   ): Promise<PeregrinaEstancada[]> {
     const antiguedad = sql<number>`cast(floor(extract(epoch from (now() - ${asignacion.abiertaAt})) / 86400) as int)`;
 
-    const filas = await db
+    const filas = await conexion()
       .select({
         peregrinaId: peregrina.id,
         identificacion: IDENTIFICACION,
@@ -863,7 +864,7 @@ export class AsignacionRepository {
 
   /** Opens a period for a Peregrina nobody currently has. */
   static async abrir(data: AperturaDeAsignacion): Promise<AsignacionCompleta> {
-    const id = await db.transaction((tx) =>
+    const id = await conexion().transaction((tx) =>
       AsignacionRepository.abrirEn(tx, data)
     );
     return AsignacionRepository.exigirRecienEscrita(id);
@@ -906,7 +907,7 @@ export class AsignacionRepository {
     peregrinaId: string,
     cierre: { cerradaAt: Date; cerradaPorId: string; notaCierre: string | null }
   ): Promise<AsignacionCompleta | undefined> {
-    const id = await db.transaction(async (tx) => {
+    const id = await conexion().transaction(async (tx) => {
       const [row] = await tx
         .update(asignacion)
         .set({
@@ -945,7 +946,7 @@ export class AsignacionRepository {
   ): Promise<{ cerrada: string; abierta: string } | undefined> {
     const { tenedor, ...resto } = apertura;
 
-    return db.transaction(async (tx) => {
+    return conexion().transaction(async (tx) => {
       const [cerrada] = await tx
         .update(asignacion)
         .set({
@@ -1001,7 +1002,7 @@ export class AsignacionRepository {
   ): Promise<AsignacionCompleta> {
     const { tenedor, ...resto } = data;
 
-    await db.transaction(async (tx) => {
+    await conexion().transaction(async (tx) => {
       const [row] = await tx
         .update(asignacion)
         .set({

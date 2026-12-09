@@ -67,6 +67,7 @@ function destinos({ puedeAdministrar, filtroPropio }: Props) {
             href: "/admin/territorio",
             texto: "Territorio",
           },
+          { ruta: "/admin/cambios", href: "/admin/cambios", texto: "Cambios" },
         ]
       : []),
   ];

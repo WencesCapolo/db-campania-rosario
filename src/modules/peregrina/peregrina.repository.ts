@@ -1,4 +1,5 @@
-import { db, type Transaccion } from "@/db";
+import type { Transaccion } from "@/db";
+import { conexion } from "@/db/unidad-de-trabajo";
 import { peregrina } from "./peregrina.schema";
 import {
   eq,
@@ -87,7 +88,7 @@ const esposoB = alias(misionero, "esposo_b");
  * esconder. `MisioneroService.darDeBaja` rechaza justamente ese par.
  */
 function conTerritorio() {
-  return db
+  return conexion()
     .select({
       peregrina,
       diocesis: diocesisLocalidad,
@@ -277,7 +278,7 @@ type CamposAgregados = Record<
  * that disagrees with the rows it links to, which is what ADR 0007 exists about.
  */
 function agregando<T extends CamposAgregados>(campos: T) {
-  return db
+  return conexion()
     .select({ ...campos, total: TOTAL })
     .from(peregrina)
     .innerJoin(
@@ -333,7 +334,7 @@ export class PeregrinaRepository {
     abreviatura: string,
     modalidad: Modalidad,
   ): Promise<number> {
-    const [result] = await db
+    const [result] = await conexion()
       .select({ maxNum: max(peregrina.codigoNum) })
       .from(peregrina)
       .where(like(peregrina.codigo, `${abreviatura} ${modalidad} %`));
@@ -357,7 +358,7 @@ export class PeregrinaRepository {
   }
 
   static async create(data: NewPeregrinaRow): Promise<PeregrinaConTerritorio> {
-    const [row] = await db.insert(peregrina).values(data).returning();
+    const [row] = await conexion().insert(peregrina).values(data).returning();
     if (!row) throw new Error("Failed to insert peregrina");
     const creada = await PeregrinaRepository.findById(row.id);
     if (!creada) throw new Error(`Peregrina not found: ${row.id}`);
@@ -377,7 +378,7 @@ export class PeregrinaRepository {
       >
     >,
   ): Promise<PeregrinaConTerritorio> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(peregrina)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(peregrina.id, id))
@@ -400,7 +401,7 @@ export class PeregrinaRepository {
     codigo: string,
     codigoNum: number,
   ): Promise<PeregrinaRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(peregrina)
       .set({ codigo, codigoNum, updatedAt: new Date() })
       .where(and(eq(peregrina.id, id), isNull(peregrina.codigo)))
@@ -429,7 +430,7 @@ export class PeregrinaRepository {
     codigo: string,
     exceptoId?: string,
   ): Promise<boolean> {
-    const [fila] = await db
+    const [fila] = await conexion()
       .select({ id: peregrina.id })
       .from(peregrina)
       .where(
@@ -453,7 +454,7 @@ export class PeregrinaRepository {
    * on this row. Returns whether the image existed.
    */
   static async borrar(id: string): Promise<boolean> {
-    return db.transaction(async (tx) => {
+    return conexion().transaction(async (tx) => {
       await tx.execute(
         sql`delete from "asignacion" where "asignacion"."peregrina_id" = ${id}`,
       );

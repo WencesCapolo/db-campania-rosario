@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { conexion } from "@/db/unidad-de-trabajo";
 import { and, asc, eq } from "drizzle-orm";
 import { invitacion } from "./invitacion.schema";
 import type { InvitacionRow, NewInvitacionRow } from "./invitacion.schema";
@@ -19,7 +19,7 @@ export class InvitacionRepository {
   static async findPendientePorEmail(
     email: string
   ): Promise<InvitacionRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .select()
       .from(invitacion)
       .where(and(eq(invitacion.email, email), eq(invitacion.estado, "pendiente")))
@@ -28,7 +28,7 @@ export class InvitacionRepository {
   }
 
   static async findById(id: string): Promise<InvitacionRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .select()
       .from(invitacion)
       .where(eq(invitacion.id, id))
@@ -38,7 +38,7 @@ export class InvitacionRepository {
 
   /** Every invitation still waiting for a first sign-in — user story 13. */
   static async findPendientes(): Promise<InvitacionRow[]> {
-    return db
+    return conexion()
       .select()
       .from(invitacion)
       .where(eq(invitacion.estado, "pendiente"))
@@ -46,7 +46,7 @@ export class InvitacionRepository {
   }
 
   static async create(data: NewInvitacionRow): Promise<InvitacionRow> {
-    const [row] = await db.insert(invitacion).values(data).returning();
+    const [row] = await conexion().insert(invitacion).values(data).returning();
     if (!row) throw new Error("Failed to insert invitacion");
     return row;
   }
@@ -62,7 +62,7 @@ export class InvitacionRepository {
     id: string,
     usuarioId: string
   ): Promise<InvitacionRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(invitacion)
       .set({ estado: "aceptada", usuarioId, aceptadaAt: new Date() })
       .where(and(eq(invitacion.id, id), eq(invitacion.estado, "pendiente")))
@@ -71,7 +71,7 @@ export class InvitacionRepository {
   }
 
   static async marcarRevocada(id: string): Promise<InvitacionRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(invitacion)
       .set({ estado: "revocada", revocadaAt: new Date() })
       .where(and(eq(invitacion.id, id), eq(invitacion.estado, "pendiente")))

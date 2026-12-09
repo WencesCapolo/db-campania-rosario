@@ -1,3 +1,4 @@
+import { enNombreDe } from "@/db/unidad-de-trabajo";
 import type { CurrentUser } from "@/modules/user/user.types";
 import {
   PeregrinaRepository,
@@ -392,95 +393,97 @@ export class PlanillaService {
     actor: CurrentUser,
     archivo: Buffer
   ): Promise<TotalesDeCargaDTO> {
-    const operacion = "PlanillaService.importar";
-    const { revision, filas } = await PlanillaService.planificar(actor, archivo);
+    return enNombreDe(actor, async () => {
+      const operacion = "PlanillaService.importar";
+      const { revision, filas } = await PlanillaService.planificar(actor, archivo);
 
-    for (const f of filas) {
-      if (f.modalidad) exigirModalidad(actor, f.modalidad, operacion);
-    }
+      for (const f of filas) {
+        if (f.modalidad) exigirModalidad(actor, f.modalidad, operacion);
+      }
 
-    if (!revision.lista) {
-      throw new ValidacionError(
-        "La planilla tiene errores, así que no se cargó nada. Revisala de nuevo."
-      );
-    }
+      if (!revision.lista) {
+        throw new ValidacionError(
+          "La planilla tiene errores, así que no se cargó nada. Revisala de nuevo."
+        );
+      }
 
-    const carga: CargaDePlanilla = { misioneros: [], peregrinas: [], aperturas: [] };
-    const ahora = new Date();
+      const carga: CargaDePlanilla = { misioneros: [], peregrinas: [], aperturas: [] };
+      const ahora = new Date();
 
-    for (const f of filas) {
-      if (!f.misionero) continue; // Inalcanzable con la revisión lista.
-      const misioneroId = crypto.randomUUID();
-      carga.misioneros.push({
-        id: misioneroId,
-        nombre: f.misionero.nombre,
-        apellido: f.misionero.apellido,
-        telefono: f.misionero.telefono ?? null,
-        whatsapp: f.misionero.whatsapp ?? null,
-        email: f.misionero.email ?? null,
-        estado: "activo",
-        diocesisLocalidadId: f.misionero.diocesisLocalidadId,
-        centroTipo: f.misionero.centroTipo ?? null,
-        centroNombre: f.misionero.centroNombre ?? null,
-        fechaConsagracion: f.misionero.fechaConsagracion ?? null,
-        resumenesAnuales: "{}",
-        createdById: actor.id,
-      });
-
-      let peregrinaId: string | null = null;
-      if (f.imagen?.tipo === "existente") peregrinaId = f.imagen.peregrinaId;
-      if (f.imagen?.tipo === "nueva") {
-        peregrinaId = crypto.randomUUID();
-        const n = f.imagen.datos;
-        carga.peregrinas.push({
-          id: peregrinaId,
-          ...(f.imagen.codigo && {
-            codigo: f.imagen.codigo.codigo,
-            codigoNum: f.imagen.codigo.numero,
-          }),
-          ...(n.numeracionAnterior !== undefined && {
-            numeracionAnterior: n.numeracionAnterior,
-          }),
-          fechaConsagracion: n.fechaConsagracion ?? null,
-          tipo: n.tipo,
-          estado: "activa",
-          modalidad: n.modalidad,
-          diocesisLocalidadId: n.diocesisLocalidadId,
+      for (const f of filas) {
+        if (!f.misionero) continue; // Inalcanzable con la revisión lista.
+        const misioneroId = crypto.randomUUID();
+        carga.misioneros.push({
+          id: misioneroId,
+          nombre: f.misionero.nombre,
+          apellido: f.misionero.apellido,
+          telefono: f.misionero.telefono ?? null,
+          whatsapp: f.misionero.whatsapp ?? null,
+          email: f.misionero.email ?? null,
+          estado: "activo",
+          diocesisLocalidadId: f.misionero.diocesisLocalidadId,
+          centroTipo: f.misionero.centroTipo ?? null,
+          centroNombre: f.misionero.centroNombre ?? null,
+          fechaConsagracion: f.misionero.fechaConsagracion ?? null,
+          resumenesAnuales: "{}",
           createdById: actor.id,
         });
+
+        let peregrinaId: string | null = null;
+        if (f.imagen?.tipo === "existente") peregrinaId = f.imagen.peregrinaId;
+        if (f.imagen?.tipo === "nueva") {
+          peregrinaId = crypto.randomUUID();
+          const n = f.imagen.datos;
+          carga.peregrinas.push({
+            id: peregrinaId,
+            ...(f.imagen.codigo && {
+              codigo: f.imagen.codigo.codigo,
+              codigoNum: f.imagen.codigo.numero,
+            }),
+            ...(n.numeracionAnterior !== undefined && {
+              numeracionAnterior: n.numeracionAnterior,
+            }),
+            fechaConsagracion: n.fechaConsagracion ?? null,
+            tipo: n.tipo,
+            estado: "activa",
+            modalidad: n.modalidad,
+            diocesisLocalidadId: n.diocesisLocalidadId,
+            createdById: actor.id,
+          });
+        }
+
+        if (peregrinaId) {
+          carga.aperturas.push({
+            peregrinaId,
+            tenedor: { tipo: "persona", id: misioneroId },
+            abiertaAt: ahora,
+            registradaPorId: actor.id,
+            notaApertura: "Cargada desde una planilla.",
+          });
+        }
       }
 
-      if (peregrinaId) {
-        carga.aperturas.push({
-          peregrinaId,
-          tenedor: { tipo: "persona", id: misioneroId },
-          abiertaAt: ahora,
-          registradaPorId: actor.id,
-          notaApertura: "Cargada desde una planilla.",
-        });
+      try {
+        await PlanillaRepository.cargar(carga);
+      } catch (error) {
+        const codigo = codigoRepetidoEn(error);
+        if (codigo !== null) {
+          throw new ConflictoError(
+            `Mientras tanto alguien registró una imagen con el Código ${codigo}. ` +
+              "No se cargó nada: revisá la planilla de nuevo."
+          );
+        }
+        if (esSegundaAsignacionAbierta(error)) {
+          throw new ConflictoError(
+            "Mientras tanto alguien entregó una de las imágenes de la planilla. " +
+              "No se cargó nada: revisá la planilla de nuevo."
+          );
+        }
+        throw error;
       }
-    }
 
-    try {
-      await PlanillaRepository.cargar(carga);
-    } catch (error) {
-      const codigo = codigoRepetidoEn(error);
-      if (codigo !== null) {
-        throw new ConflictoError(
-          `Mientras tanto alguien registró una imagen con el Código ${codigo}. ` +
-            "No se cargó nada: revisá la planilla de nuevo."
-        );
-      }
-      if (esSegundaAsignacionAbierta(error)) {
-        throw new ConflictoError(
-          "Mientras tanto alguien entregó una de las imágenes de la planilla. " +
-            "No se cargó nada: revisá la planilla de nuevo."
-        );
-      }
-      throw error;
-    }
-
-    return revision.totales;
+      return revision.totales;
+    });
   }
 
   /**

@@ -1,3 +1,4 @@
+import { enNombreDe } from "@/db/unidad-de-trabajo";
 import {
   MisioneroRepository,
   type FilaDeRoster,
@@ -148,24 +149,26 @@ export class MisioneroService {
     actor: CurrentUser,
     input: CreateMisioneroInput
   ): Promise<MisioneroDTO> {
-    const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
+    return enNombreDe(actor, async () => {
+      const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
 
-    const row = await MisioneroRepository.create({
-      nombre: input.nombre,
-      apellido: input.apellido,
-      telefono: input.telefono ?? null,
-      whatsapp: input.whatsapp ?? null,
-      email: input.email ?? null,
-      estado: "activo",
-      diocesisLocalidadId: territorio.diocesis.id,
-      centroTipo: input.centroTipo ?? null,
-      centroNombre: input.centroNombre ?? null,
-      fechaConsagracion: input.fechaConsagracion ?? null,
-      resumenesAnuales: "{}",
-      createdById: actor.id,
+      const row = await MisioneroRepository.create({
+        nombre: input.nombre,
+        apellido: input.apellido,
+        telefono: input.telefono ?? null,
+        whatsapp: input.whatsapp ?? null,
+        email: input.email ?? null,
+        estado: "activo",
+        diocesisLocalidadId: territorio.diocesis.id,
+        centroTipo: input.centroTipo ?? null,
+        centroNombre: input.centroNombre ?? null,
+        fechaConsagracion: input.fechaConsagracion ?? null,
+        resumenesAnuales: "{}",
+        createdById: actor.id,
+      });
+
+      return MisioneroService.toDTO(row);
     });
-
-    return MisioneroService.toDTO(row);
   }
 
   static async update(
@@ -173,68 +176,72 @@ export class MisioneroService {
     id: string,
     input: UpdateMisioneroInput
   ): Promise<MisioneroDTO> {
-    const actual = await MisioneroService.exigirExistente(id);
+    return enNombreDe(actor, async () => {
+      const actual = await MisioneroService.exigirExistente(id);
 
-    // A spouse's territory and Centro belong to the household (ADR 0010):
-    // changing them for one of the two would split the couple across two
-    // Diócesis. Those are corrected on the Matrimonio, which moves both.
-    const tocaLaCasa =
-      input.diocesisLocalidadId !== undefined ||
-      input.centroTipo !== undefined ||
-      input.centroNombre !== undefined;
-    if (tocaLaCasa && (await MatrimonioRepository.deMisionero(id))) {
-      throw new ValidacionError(
-        "Es parte de un matrimonio: el territorio y el Centro se cambian " +
-          "desde la ficha del matrimonio, para los dos a la vez."
-      );
-    }
+      // A spouse's territory and Centro belong to the household (ADR 0010):
+      // changing them for one of the two would split the couple across two
+      // Diócesis. Those are corrected on the Matrimonio, which moves both.
+      const tocaLaCasa =
+        input.diocesisLocalidadId !== undefined ||
+        input.centroTipo !== undefined ||
+        input.centroNombre !== undefined;
+      if (tocaLaCasa && (await MatrimonioRepository.deMisionero(id))) {
+        throw new ValidacionError(
+          "Es parte de un matrimonio: el territorio y el Centro se cambian " +
+            "desde la ficha del matrimonio, para los dos a la vez."
+        );
+      }
 
-    if (
-      input.diocesisLocalidadId !== undefined &&
-      input.diocesisLocalidadId !== actual.misionero.diocesisLocalidadId
-    ) {
-      await exigirDiocesisVigente(input.diocesisLocalidadId);
-    }
+      if (
+        input.diocesisLocalidadId !== undefined &&
+        input.diocesisLocalidadId !== actual.misionero.diocesisLocalidadId
+      ) {
+        await exigirDiocesisVigente(input.diocesisLocalidadId);
+      }
 
-    const row = await MisioneroRepository.update(id, {
-      ...(input.nombre !== undefined && { nombre: input.nombre }),
-      ...(input.apellido !== undefined && { apellido: input.apellido }),
-      ...(input.telefono !== undefined && { telefono: input.telefono ?? null }),
-      ...(input.whatsapp !== undefined && { whatsapp: input.whatsapp ?? null }),
-      ...(input.email !== undefined && { email: input.email ?? null }),
-      ...(input.estado !== undefined && { estado: input.estado }),
-      ...(input.diocesisLocalidadId !== undefined && {
-        diocesisLocalidadId: input.diocesisLocalidadId,
-      }),
-      ...(input.centroTipo !== undefined && { centroTipo: input.centroTipo ?? null }),
-      ...(input.centroNombre !== undefined && {
-        centroNombre: input.centroNombre ?? null,
-      }),
-      ...(input.fechaConsagracion !== undefined && {
-        fechaConsagracion: input.fechaConsagracion ?? null,
-      }),
+      const row = await MisioneroRepository.update(id, {
+        ...(input.nombre !== undefined && { nombre: input.nombre }),
+        ...(input.apellido !== undefined && { apellido: input.apellido }),
+        ...(input.telefono !== undefined && { telefono: input.telefono ?? null }),
+        ...(input.whatsapp !== undefined && { whatsapp: input.whatsapp ?? null }),
+        ...(input.email !== undefined && { email: input.email ?? null }),
+        ...(input.estado !== undefined && { estado: input.estado }),
+        ...(input.diocesisLocalidadId !== undefined && {
+          diocesisLocalidadId: input.diocesisLocalidadId,
+        }),
+        ...(input.centroTipo !== undefined && { centroTipo: input.centroTipo ?? null }),
+        ...(input.centroNombre !== undefined && {
+          centroNombre: input.centroNombre ?? null,
+        }),
+        ...(input.fechaConsagracion !== undefined && {
+          fechaConsagracion: input.fechaConsagracion ?? null,
+        }),
+      });
+
+      return MisioneroService.toDTO(row);
     });
-
-    return MisioneroService.toDTO(row);
   }
 
   static async addResumenAnual(
     actor: CurrentUser,
     input: AddResumenAnualInput
   ): Promise<MisioneroDTO> {
-    await MisioneroService.exigirExistente(input.misioneroId);
+    return enNombreDe(actor, async () => {
+      await MisioneroService.exigirExistente(input.misioneroId);
 
-    if (input.year > new Date().getFullYear()) {
-      throw new ValidacionError("Año inválido.");
-    }
+      if (input.year > new Date().getFullYear()) {
+        throw new ValidacionError("Año inválido.");
+      }
 
-    const row = await MisioneroRepository.upsertResumenAnual(
-      input.misioneroId,
-      input.year,
-      input.resumen
-    );
+      const row = await MisioneroRepository.upsertResumenAnual(
+        input.misioneroId,
+        input.year,
+        input.resumen
+      );
 
-    return MisioneroService.toDTO(row);
+      return MisioneroService.toDTO(row);
+    });
   }
 
   /**
@@ -253,32 +260,36 @@ export class MisioneroService {
     actor: CurrentUser,
     id: string
   ): Promise<MisioneroDTO> {
-    const actual = await MisioneroService.exigirExistente(id);
+    return enNombreDe(actor, async () => {
+      const actual = await MisioneroService.exigirExistente(id);
 
-    const pendientes =
-      await AsignacionRepository.findAbiertasDeMisionero(id);
-    if (pendientes.length > 0) {
-      throw new ConflictoError(
-        MisioneroService.mensajeDePendientes(actual, pendientes)
-      );
-    }
+      const pendientes =
+        await AsignacionRepository.findAbiertasDeMisionero(id);
+      if (pendientes.length > 0) {
+        throw new ConflictoError(
+          MisioneroService.mensajeDePendientes(actual, pendientes)
+        );
+      }
 
-    const row = await MisioneroRepository.darDeBaja(id);
-    if (!row) throw new ConflictoError("Ese Misionero ya estaba dado de baja.");
+      const row = await MisioneroRepository.darDeBaja(id);
+      if (!row) throw new ConflictoError("Ese Misionero ya estaba dado de baja.");
 
-    return MisioneroService.leerUno(id);
+      return MisioneroService.leerUno(id);
+    });
   }
 
   static async reactivar(
     actor: CurrentUser,
     id: string
   ): Promise<MisioneroDTO> {
-    await MisioneroService.exigirExistente(id);
+    return enNombreDe(actor, async () => {
+      await MisioneroService.exigirExistente(id);
 
-    const row = await MisioneroRepository.reactivar(id);
-    if (!row) throw new ConflictoError("Ese Misionero no estaba dado de baja.");
+      const row = await MisioneroRepository.reactivar(id);
+      if (!row) throw new ConflictoError("Ese Misionero no estaba dado de baja.");
 
-    return MisioneroService.leerUno(id);
+      return MisioneroService.leerUno(id);
+    });
   }
 
   // ── Helpers privados ───────────────────────────────────────────────────────

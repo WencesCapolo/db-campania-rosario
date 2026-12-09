@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { conexion } from "@/db/unidad-de-trabajo";
 import { users } from "@/db/schema/users";
 import { identidades, identidadIdComoTexto } from "@/db/schema/neon-auth";
 import { and, asc, eq, isNull, isNotNull, sql } from "drizzle-orm";
@@ -20,7 +20,7 @@ export interface UsuarioConIdentidad {
 const emailNormalizado = sql<string>`lower(trim(${identidades.email}))`;
 
 function conIdentidad() {
-  return db
+  return conexion()
     .select({
       usuario: users,
       identidad: { email: identidades.email, name: identidades.name },
@@ -38,7 +38,7 @@ function conIdentidad() {
  */
 export class UserRepository {
   static async findById(id: string): Promise<User | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .select()
       .from(users)
       .where(eq(users.id, id))
@@ -60,7 +60,7 @@ export class UserRepository {
    * the same question. Used to refuse inviting somebody who already has access.
    */
   static async findPorEmail(email: string): Promise<User | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .select({ usuario: users })
       .from(users)
       .innerJoin(identidades, eq(identidadIdComoTexto, users.id))
@@ -105,7 +105,7 @@ export class UserRepository {
   static async findIdentidadesSinUsuario(): Promise<
     { id: string; email: string | null; name: string | null; createdAt: Date | null }[]
   > {
-    return db
+    return conexion()
       .select({
         id: identidadIdComoTexto,
         email: identidades.email,
@@ -123,7 +123,7 @@ export class UserRepository {
    * If the row already exists we leave it exactly as it is, rol included.
    */
   static async upsert(data: NewUser): Promise<User> {
-    const [row] = await db
+    const [row] = await conexion()
       .insert(users)
       .values(data)
       .onConflictDoNothing({ target: users.id })
@@ -136,7 +136,7 @@ export class UserRepository {
     id: string,
     data: Partial<Pick<User, "role" | "bajaAt">>
   ): Promise<User | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(users)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(users.id, id))
@@ -150,7 +150,7 @@ export class UserRepository {
    * resolving to a name is worse than a row nobody uses.
    */
   static async darDeBaja(id: string): Promise<User | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(users)
       .set({ bajaAt: new Date(), updatedAt: new Date() })
       .where(and(eq(users.id, id), isNull(users.bajaAt)))
@@ -159,7 +159,7 @@ export class UserRepository {
   }
 
   static async reactivar(id: string): Promise<User | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(users)
       .set({ bajaAt: null, updatedAt: new Date() })
       .where(and(eq(users.id, id), isNotNull(users.bajaAt)))

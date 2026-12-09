@@ -1,3 +1,4 @@
+import { enNombreDe } from "@/db/unidad-de-trabajo";
 import { TerritorioRepository } from "./territorio.repository";
 import type { ProvinciaRow } from "./territorio.schema";
 import {
@@ -120,21 +121,23 @@ export class TerritorioService {
     actor: CurrentUser,
     input: CrearProvinciaInput
   ): Promise<ProvinciaDTO> {
-    TerritorioService.exigirQueConfigura(actor, "TerritorioService.crearProvincia");
+    return enNombreDe(actor, async () => {
+      TerritorioService.exigirQueConfigura(actor, "TerritorioService.crearProvincia");
 
-    const yaExiste = await TerritorioRepository.findProvinciaByNombre(
-      normalizarNombre(input.nombre)
-    );
-    if (yaExiste) {
-      throw new ConflictoError(`Ya existe la Provincia «${yaExiste.nombre}».`);
-    }
+      const yaExiste = await TerritorioRepository.findProvinciaByNombre(
+        normalizarNombre(input.nombre)
+      );
+      if (yaExiste) {
+        throw new ConflictoError(`Ya existe la Provincia «${yaExiste.nombre}».`);
+      }
 
-    const row = await TerritorioRepository.createProvincia({
-      nombre: input.nombre,
-      abreviatura: input.abreviatura,
+      const row = await TerritorioRepository.createProvincia({
+        nombre: input.nombre,
+        abreviatura: input.abreviatura,
+      });
+
+      return TerritorioService.toProvinciaDTO(row);
     });
-
-    return TerritorioService.toProvinciaDTO(row);
   }
 
   /**
@@ -149,40 +152,44 @@ export class TerritorioService {
     actor: CurrentUser,
     input: RenombrarProvinciaInput
   ): Promise<ProvinciaDTO> {
-    TerritorioService.exigirQueConfigura(actor, "TerritorioService.renombrarProvincia");
+    return enNombreDe(actor, async () => {
+      TerritorioService.exigirQueConfigura(actor, "TerritorioService.renombrarProvincia");
 
-    const colision = await TerritorioRepository.findProvinciaByNombre(
-      normalizarNombre(input.nombre)
-    );
-    if (colision && colision.id !== input.id) {
-      throw new ConflictoError(`Ya existe la Provincia «${colision.nombre}».`);
-    }
+      const colision = await TerritorioRepository.findProvinciaByNombre(
+        normalizarNombre(input.nombre)
+      );
+      if (colision && colision.id !== input.id) {
+        throw new ConflictoError(`Ya existe la Provincia «${colision.nombre}».`);
+      }
 
-    const row = await TerritorioRepository.updateProvincia(input.id, {
-      nombre: input.nombre,
+      const row = await TerritorioRepository.updateProvincia(input.id, {
+        nombre: input.nombre,
+      });
+      if (!row) throw new NoEncontradoError("No existe esa Provincia.");
+
+      return TerritorioService.toProvinciaDTO(row);
     });
-    if (!row) throw new NoEncontradoError("No existe esa Provincia.");
-
-    return TerritorioService.toProvinciaDTO(row);
   }
 
   static async darDeBajaProvincia(
     actor: CurrentUser,
     id: string
   ): Promise<ProvinciaDTO> {
-    TerritorioService.exigirQueConfigura(actor, "TerritorioService.darDeBajaProvincia");
+    return enNombreDe(actor, async () => {
+      TerritorioService.exigirQueConfigura(actor, "TerritorioService.darDeBajaProvincia");
 
-    const uso = await TerritorioRepository.countUsoProvincia(id);
-    if (uso.peregrinas > 0 || uso.misioneros > 0) {
-      throw new ConflictoError(enUso("la Provincia", uso));
-    }
+      const uso = await TerritorioRepository.countUsoProvincia(id);
+      if (uso.peregrinas > 0 || uso.misioneros > 0) {
+        throw new ConflictoError(enUso("la Provincia", uso));
+      }
 
-    const row = await TerritorioRepository.updateProvincia(id, {
-      bajaAt: new Date(),
+      const row = await TerritorioRepository.updateProvincia(id, {
+        bajaAt: new Date(),
+      });
+      if (!row) throw new NoEncontradoError("No existe esa Provincia.");
+
+      return TerritorioService.toProvinciaDTO(row);
     });
-    if (!row) throw new NoEncontradoError("No existe esa Provincia.");
-
-    return TerritorioService.toProvinciaDTO(row);
   }
 
   // ── Writes: Diócesis/Localidad ──────────────────────────────────────────────
@@ -191,38 +198,40 @@ export class TerritorioService {
     actor: CurrentUser,
     input: CrearDiocesisLocalidadInput
   ): Promise<DiocesisLocalidadDTO> {
-    TerritorioService.exigirQueConfigura(
-      actor,
-      "TerritorioService.crearDiocesisLocalidad"
-    );
-
-    const provincia = await TerritorioRepository.findProvinciaById(
-      input.provinciaId
-    );
-    if (!provincia) throw new NoEncontradoError("No existe esa Provincia.");
-    if (provincia.bajaAt !== null) {
-      throw new ValidacionError(
-        `La Provincia «${provincia.nombre}» está dada de baja.`
+    return enNombreDe(actor, async () => {
+      TerritorioService.exigirQueConfigura(
+        actor,
+        "TerritorioService.crearDiocesisLocalidad"
       );
-    }
 
-    const yaExiste = await TerritorioRepository.findDiocesisLocalidadByNombre(
-      provincia.id,
-      normalizarNombre(input.nombre)
-    );
-    if (yaExiste) {
-      throw new ConflictoError(
-        `Ya existe «${yaExiste.diocesis.nombre}» en ${provincia.nombre}.`
+      const provincia = await TerritorioRepository.findProvinciaById(
+        input.provinciaId
       );
-    }
+      if (!provincia) throw new NoEncontradoError("No existe esa Provincia.");
+      if (provincia.bajaAt !== null) {
+        throw new ValidacionError(
+          `La Provincia «${provincia.nombre}» está dada de baja.`
+        );
+      }
 
-    const row = await TerritorioRepository.createDiocesisLocalidad({
-      nombre: input.nombre,
-      provinciaId: provincia.id,
-      region: input.region,
+      const yaExiste = await TerritorioRepository.findDiocesisLocalidadByNombre(
+        provincia.id,
+        normalizarNombre(input.nombre)
+      );
+      if (yaExiste) {
+        throw new ConflictoError(
+          `Ya existe «${yaExiste.diocesis.nombre}» en ${provincia.nombre}.`
+        );
+      }
+
+      const row = await TerritorioRepository.createDiocesisLocalidad({
+        nombre: input.nombre,
+        provinciaId: provincia.id,
+        region: input.region,
+      });
+
+      return mapearDiocesisLocalidad({ diocesis: row, provincia });
     });
-
-    return mapearDiocesisLocalidad({ diocesis: row, provincia });
   }
 
   /** Nombre y Región. La Provincia no: cambiaría las letras de los Códigos. */
@@ -230,33 +239,35 @@ export class TerritorioService {
     actor: CurrentUser,
     input: EditarDiocesisLocalidadInput
   ): Promise<DiocesisLocalidadDTO> {
-    TerritorioService.exigirQueConfigura(
-      actor,
-      "TerritorioService.editarDiocesisLocalidad"
-    );
-
-    const actual = await TerritorioRepository.findDiocesisLocalidadById(input.id);
-    if (!actual) throw new NoEncontradoError("No existe esa Diócesis/Localidad.");
-
-    const colision = await TerritorioRepository.findDiocesisLocalidadByNombre(
-      actual.provincia.id,
-      normalizarNombre(input.nombre)
-    );
-    if (colision && colision.diocesis.id !== input.id) {
-      throw new ConflictoError(
-        `Ya existe «${colision.diocesis.nombre}» en ${actual.provincia.nombre}.`
+    return enNombreDe(actor, async () => {
+      TerritorioService.exigirQueConfigura(
+        actor,
+        "TerritorioService.editarDiocesisLocalidad"
       );
-    }
 
-    const row = await TerritorioRepository.updateDiocesisLocalidad(input.id, {
-      nombre: input.nombre,
-      region: input.region,
-    });
-    if (!row) throw new NoEncontradoError("No existe esa Diócesis/Localidad.");
+      const actual = await TerritorioRepository.findDiocesisLocalidadById(input.id);
+      if (!actual) throw new NoEncontradoError("No existe esa Diócesis/Localidad.");
 
-    return mapearDiocesisLocalidad({
-      diocesis: row,
-      provincia: actual.provincia,
+      const colision = await TerritorioRepository.findDiocesisLocalidadByNombre(
+        actual.provincia.id,
+        normalizarNombre(input.nombre)
+      );
+      if (colision && colision.diocesis.id !== input.id) {
+        throw new ConflictoError(
+          `Ya existe «${colision.diocesis.nombre}» en ${actual.provincia.nombre}.`
+        );
+      }
+
+      const row = await TerritorioRepository.updateDiocesisLocalidad(input.id, {
+        nombre: input.nombre,
+        region: input.region,
+      });
+      if (!row) throw new NoEncontradoError("No existe esa Diócesis/Localidad.");
+
+      return mapearDiocesisLocalidad({
+        diocesis: row,
+        provincia: actual.provincia,
+      });
     });
   }
 
@@ -269,27 +280,29 @@ export class TerritorioService {
     actor: CurrentUser,
     id: string
   ): Promise<DiocesisLocalidadDTO> {
-    TerritorioService.exigirQueConfigura(
-      actor,
-      "TerritorioService.darDeBajaDiocesisLocalidad"
-    );
+    return enNombreDe(actor, async () => {
+      TerritorioService.exigirQueConfigura(
+        actor,
+        "TerritorioService.darDeBajaDiocesisLocalidad"
+      );
 
-    const actual = await TerritorioRepository.findDiocesisLocalidadById(id);
-    if (!actual) throw new NoEncontradoError("No existe esa Diócesis/Localidad.");
+      const actual = await TerritorioRepository.findDiocesisLocalidadById(id);
+      if (!actual) throw new NoEncontradoError("No existe esa Diócesis/Localidad.");
 
-    const uso = await TerritorioRepository.countUsoDiocesisLocalidad(id);
-    if (uso.peregrinas > 0 || uso.misioneros > 0) {
-      throw new ConflictoError(enUso("la Diócesis/Localidad", uso));
-    }
+      const uso = await TerritorioRepository.countUsoDiocesisLocalidad(id);
+      if (uso.peregrinas > 0 || uso.misioneros > 0) {
+        throw new ConflictoError(enUso("la Diócesis/Localidad", uso));
+      }
 
-    const row = await TerritorioRepository.updateDiocesisLocalidad(id, {
-      bajaAt: new Date(),
-    });
-    if (!row) throw new NoEncontradoError("No existe esa Diócesis/Localidad.");
+      const row = await TerritorioRepository.updateDiocesisLocalidad(id, {
+        bajaAt: new Date(),
+      });
+      if (!row) throw new NoEncontradoError("No existe esa Diócesis/Localidad.");
 
-    return mapearDiocesisLocalidad({
-      diocesis: row,
-      provincia: actual.provincia,
+      return mapearDiocesisLocalidad({
+        diocesis: row,
+        provincia: actual.provincia,
+      });
     });
   }
 }

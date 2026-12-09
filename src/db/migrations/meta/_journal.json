@@ -127,6 +127,13 @@
       "when": 1796820661638,
       "tag": "0017_codigo_de_cinco_cifras",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796821413196,
+      "tag": "0018_registro_de_cambios",
+      "breakpoints": true
     }
   ]
 }

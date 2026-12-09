@@ -1,5 +1,6 @@
 import { coincideAlgunNombre } from "@/lib/busqueda";
-import { db, type Transaccion } from "@/db";
+import type { Transaccion } from "@/db";
+import { conexion } from "@/db/unidad-de-trabajo";
 import { misionero } from "./misionero.schema";
 import { matrimonio } from "./matrimonio.schema";
 import {
@@ -66,7 +67,7 @@ export type FilaDeRoster =
   | { tipo: "matrimonio"; matrimonio: MatrimonioConEsposos };
 
 function conTerritorio() {
-  return db
+  return conexion()
     .select({ misionero, diocesis: diocesisLocalidad, provincia })
     .from(misionero)
     .innerJoin(
@@ -208,7 +209,7 @@ function roster(
 ) {
   const condicion = condicionDeRoster(filtros, opts);
 
-  const individuos = db
+  const individuos = conexion()
     .select({
       tipo: sql<TipoDeTenedor>`'persona'`.as("tipo"),
       id: misionero.id,
@@ -224,7 +225,7 @@ function roster(
     )
     .where(condicion.personas);
 
-  const parejas = db
+  const parejas = conexion()
     .select({
       tipo: sql<TipoDeTenedor>`'matrimonio'`.as("tipo"),
       id: matrimonio.id,
@@ -319,7 +320,7 @@ export class MisioneroRepository {
   }
 
   static async create(data: NewMisioneroRow): Promise<MisioneroConTerritorio> {
-    const [row] = await db.insert(misionero).values(data).returning();
+    const [row] = await conexion().insert(misionero).values(data).returning();
     if (!row) throw new Error("Failed to insert misionero");
     const creado = await MisioneroRepository.findById(row.id, {
       incluirBajas: true,
@@ -334,7 +335,7 @@ export class MisioneroRepository {
       Omit<MisioneroRow, "id" | "createdById" | "createdAt" | "bajaAt">
     >
   ): Promise<MisioneroConTerritorio> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(misionero)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(misionero.id, id))
@@ -357,7 +358,7 @@ export class MisioneroRepository {
     resumen: string
   ): Promise<MisioneroConTerritorio> {
     const patch = JSON.stringify({ [year]: resumen });
-    const [row] = await db
+    const [row] = await conexion()
       .update(misionero)
       .set({
         resumenesAnuales: sql`coalesce(${misionero.resumenesAnuales}::jsonb, '{}'::jsonb) || ${patch}::jsonb`,
@@ -381,7 +382,7 @@ export class MisioneroRepository {
    * `undefined` means they were already de baja.
    */
   static async darDeBaja(id: string): Promise<MisioneroRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(misionero)
       .set({ bajaAt: new Date(), updatedAt: new Date() })
       .where(and(eq(misionero.id, id), isNull(misionero.bajaAt)))
@@ -390,7 +391,7 @@ export class MisioneroRepository {
   }
 
   static async reactivar(id: string): Promise<MisioneroRow | undefined> {
-    const [row] = await db
+    const [row] = await conexion()
       .update(misionero)
       .set({ bajaAt: null, updatedAt: new Date() })
       .where(and(eq(misionero.id, id), sql`${misionero.bajaAt} is not null`))
@@ -469,7 +470,7 @@ export class MisioneroRepository {
     opts: OpcionesDeLectura = {}
   ): Promise<number> {
     const tenedores = roster(filtros, opts).as("tenedores");
-    const [row] = await db.select({ total: TOTAL }).from(tenedores);
+    const [row] = await conexion().select({ total: TOTAL }).from(tenedores);
     return row?.total ?? 0;
   }
 }
