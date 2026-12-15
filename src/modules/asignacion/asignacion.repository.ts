@@ -60,6 +60,7 @@ export interface TenenciaDeTenedor {
   tenedor: Tenedor;
   peregrinaId: string;
   peregrinaIdentificacion: string;
+  diocesisLocalidadId: string;
 }
 
 /**
@@ -701,6 +702,7 @@ export class AsignacionRepository {
         matrimonioId: asignacion.matrimonioId,
         peregrinaId: peregrina.id,
         peregrinaIdentificacion: IDENTIFICACION,
+        diocesisLocalidadId: peregrina.diocesisLocalidadId,
       })
       .from(asignacion)
       .innerJoin(peregrina, eq(peregrina.id, asignacion.peregrinaId))
@@ -719,6 +721,7 @@ export class AsignacionRepository {
         tenedor,
         peregrinaId: fila.peregrinaId,
         peregrinaIdentificacion: fila.peregrinaIdentificacion,
+        diocesisLocalidadId: fila.diocesisLocalidadId,
       };
     });
   }

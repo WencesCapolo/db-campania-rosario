@@ -199,7 +199,7 @@ export default function CamposDePeregrinaForm({
           ayuda="Si la imagen ya tiene un número escrito, ponelo. Si lo dejás vacío, se le da el siguiente libre. Las letras del Código salen de la Provincia y la Modalidad."
           inputMode="numeric"
           autoComplete="off"
-          maxLength={4}
+          maxLength={5}
           value={datos.numero}
           error={validacion.error("numero")}
           onChange={(e) => {

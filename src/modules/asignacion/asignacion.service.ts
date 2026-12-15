@@ -30,6 +30,7 @@ import {
 import { nombreDeTenedor } from "@/lib/formato";
 import {
   acotarALaDiocesis,
+  enSuDiocesis,
   exigirDiocesis,
   exigirModalidad,
 } from "@/lib/authorization/capacidades";
@@ -260,23 +261,9 @@ export class AsignacionService {
   }
 
   /**
-   * Qué tiene cada uno de una página de **Tenedores** — la columna «¿Tiene
-   * imagen?» del listado.
-   *
-   * Toma Tenedores y contesta con la misma clave, para que una fila del listado
-   * pueda buscarse a sí misma. Preguntar por id de Misionero era el bug: la fila
-   * de una pareja lleva un id de `matrimonio`, no coincidía con nada y la celda
-   * decía «Ninguna» con la imagen en la casa (ADR 0010).
-   *
-   * La clave del mapa es `valorDeTenedor` y no el id pelado: un id de persona y
-   * uno de pareja viven en tablas distintas, y una colisión pondría la imagen de
-   * una casa en la fila de otra.
-   *
-   * Una consulta para la página entera y no una por fila: veinte filas serían
-   * veinte viajes, y es la misma pregunta hecha veinte veces.
-   *
-   * Una imagen movida a otra Diócesis sigue estando en la casa de quien la tiene,
-   * así que se nombra igual: decir «Ninguna» sería mentir en la dirección cómoda.
+   * Las imágenes que tiene cada Tenedor de una página del listado, con la clave
+   * `valorDeTenedor` (los ids de persona y de pareja son espacios distintos).
+   * Los ids llegan del cliente: sólo se nombran imágenes que el Actor puede leer.
    */
   static async tenenciasDeTenedores(
     actor: CurrentUser,
@@ -293,8 +280,7 @@ export class AsignacionService {
     }
 
     for (const fila of filas) {
-      // Existe siempre: el repositorio sólo devuelve filas de los Tenedores
-      // pedidos.
+      if (!enSuDiocesis(actor, fila.diocesisLocalidadId)) continue;
       const tenencia = porTenedor.get(valorDeTenedor(fila.tenedor));
       if (!tenencia) continue;
 

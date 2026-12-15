@@ -63,12 +63,8 @@ import PlanillaDeExcel from "@/modules/planilla/PlanillaDeExcel";
  *    blanco — el logo de la barra ya va ahí, pero logo-es-el-inicio es una
  *    convención de quien navega seguido y no de quien carga registros a mano.
  *
- * La columna «¿Tiene imagen?» es una consulta por página y no una por fila, y no
- * está scopeada por el territorio de la *imagen*: una Peregrina movida a otra
- * Diócesis sigue estando en la casa de quien la tiene, así que decir «Ninguna»
- * sería mentir en la dirección cómoda. Su Código, en cambio, sólo se nombra cuando
- * el Actor podía leerlo igual — lo decide `AsignacionService.tenenciasDeTenedores`,
- * con la misma distinción que hace la negativa al dar de baja a un Misionero.
+ * La columna «¿Tiene imagen?» es una consulta por página, y sólo nombra imágenes
+ * que el Actor puede leer (`AsignacionService.tenenciasDeTenedores`).
  *
  * Dos filtros, los dos en la dirección. El buscador es `MisioneroService.search`, y
  * el de tenencia tiene las dos respuestas: «sólo los que tienen alguna» y «sólo los

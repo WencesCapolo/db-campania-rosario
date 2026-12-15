@@ -1,3 +1,6 @@
+import { notFound } from "next/navigation";
+import { getCurrentUser } from "@/lib/get-current-user";
+import { configura } from "@/lib/authorization/capacidades";
 import {
   getProvinciasAction,
   getDiocesisLocalidadesAction,
@@ -15,27 +18,15 @@ import EditarDiocesis from "./EditarDiocesis";
 import RetirarTerritorio from "./RetirarTerritorio";
 
 /**
- * Territorio — the reference data everything else points at.
- *
- * This screen did not exist, and its absence was not cosmetic: the 24
- * Provincias are seeded, but a Diócesis/Localidad is local knowledge nobody can
- * ship a table of, and there was no way to enter one. Every Peregrina, every
- * Misionero and every territorial Usuario references one, so a fresh
- * installation had zero of them and no path to a first record — the territory
- * picker on the Peregrina form was simply empty, saying nothing about why.
- *
- * Adding a territory is national work. `TerritorioService` refuses it to
- * anybody below `asesor_nacional`, which is why this lives under /admin and
- * why the page does not re-check: the refusal arrives as an error, and the
- * boundary renders it.
- *
- * Retiring is the interesting operation, and the count comes first — see
- * RetirarTerritorio.
+ * Territorio: alta, edición y retiro de Provincias y Diócesis/Localidades. Sólo
+ * para quien configura; retirar muestra antes cuánto lo usa (RetirarTerritorio).
  */
 
 export const dynamic = "force-dynamic";
 
 export default async function TerritorioPage() {
+  if (!configura((await getCurrentUser()).role)) notFound();
+
   const [provincias, diocesis] = await Promise.all([
     getProvinciasAction(),
     getDiocesisLocalidadesAction(),

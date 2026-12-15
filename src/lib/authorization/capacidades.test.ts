@@ -156,6 +156,21 @@ describe("quien carga, sólo en su Diócesis/Localidad — ADR 0018", () => {
       );
     });
 
+    it(`${rol}: NO ve qué imagen tiene alguien de otra, aunque pida por su id`, async () => {
+      const ajena = await imagen("JOV", territorio.zapala.id);
+      const ajeno = await persona(territorio.zapala.id);
+      await AsignacionService.asignar(asesor, {
+        peregrinaId: ajena.id,
+        tenedor: { tipo: "persona", id: ajeno.id },
+      });
+
+      const [tenencia] = await AsignacionService.tenenciasDeTenedores(actor(), [
+        { tipo: "persona", id: ajeno.id },
+      ]);
+
+      expect(tenencia?.peregrinas).toEqual([]);
+    });
+
     it(`${rol}: NO entrega ni devuelve una de otra`, async () => {
       const ajena = await imagen("JOV", territorio.zapala.id);
       const ajeno = await persona(territorio.zapala.id);
