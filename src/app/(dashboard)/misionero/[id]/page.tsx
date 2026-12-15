@@ -1,3 +1,4 @@
+import { oNoEncontrado } from "@/lib/no-encontrado";
 import Link from "next/link";
 import {
   getMatrimonioActivoDeMisioneroAction,
@@ -31,11 +32,13 @@ export default async function MisioneroPage({
 }) {
   const { id } = await params;
 
-  const [misionero, historial, matrimonioId] = await Promise.all([
-    getMisioneroByIdAction(id),
-    getHistorialDeMisioneroAction(id),
-    getMatrimonioActivoDeMisioneroAction(id),
-  ]);
+  const [misionero, historial, matrimonioId] = await oNoEncontrado(
+    Promise.all([
+      getMisioneroByIdAction(id),
+      getHistorialDeMisioneroAction(id),
+      getMatrimonioActivoDeMisioneroAction(id),
+    ]),
+  );
 
   const abiertas = historial.filter((a) => a.abierta);
   const cerradas = historial.filter((a) => !a.abierta).reverse();

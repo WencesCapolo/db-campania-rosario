@@ -1,3 +1,4 @@
+import { oNoEncontrado } from "@/lib/no-encontrado";
 import Link from "next/link";
 import { getMatrimonioByIdAction } from "@/modules/misionero/matrimonio.router";
 import { CENTRO_LABELS } from "@/modules/misionero/misionero.types";
@@ -38,7 +39,7 @@ export default async function MatrimonioPage({
 }) {
   const { id } = await params;
 
-  const matrimonio = await getMatrimonioByIdAction(id);
+  const matrimonio = await oNoEncontrado(getMatrimonioByIdAction(id));
   const { misioneroA, misioneroB } = matrimonio;
 
   const historial = (

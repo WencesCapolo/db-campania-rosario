@@ -1,3 +1,4 @@
+import { oNoEncontrado } from "@/lib/no-encontrado";
 import { getPeregrinaByIdAction } from "@/modules/peregrina/peregrina.router";
 import { getCurrentUser } from "@/lib/get-current-user";
 import { cargaLaModalidad } from "@/lib/authorization/capacidades";
@@ -33,11 +34,13 @@ export default async function PeregrinaPage({
 }) {
   const { id } = await params;
 
-  const [actor, peregrina, historial] = await Promise.all([
-    getCurrentUser(),
-    getPeregrinaByIdAction(id),
-    getHistorialDePeregrinaAction(id),
-  ]);
+  const [actor, peregrina, historial] = await oNoEncontrado(
+    Promise.all([
+      getCurrentUser(),
+      getPeregrinaByIdAction(id),
+      getHistorialDePeregrinaAction(id),
+    ]),
+  );
 
   // Todos ven cualquier imagen; no todos la cargan. Un Dirigente Joven no ve
   // botones que el servicio le rechazaría (ADR 0016).

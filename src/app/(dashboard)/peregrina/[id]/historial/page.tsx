@@ -1,3 +1,4 @@
+import { oNoEncontrado } from "@/lib/no-encontrado";
 import { getPeregrinaByIdAction } from "@/modules/peregrina/peregrina.router";
 import { getCurrentUser } from "@/lib/get-current-user";
 import { cargaLaModalidad } from "@/lib/authorization/capacidades";
@@ -36,12 +37,14 @@ export default async function HistorialPage({
   //
   // El roster colapsado, no la lista de personas: un período pudo ser de un
   // Matrimonio, y un cónyuge casado no es corregible por separado (ADR 0010).
-  const [actor, peregrina, historial, tenedores] = await Promise.all([
-    getCurrentUser(),
-    getPeregrinaByIdAction(id),
-    getHistorialDePeregrinaAction(id),
-    getMisionerosFiltradosAction({}),
-  ]);
+  const [actor, peregrina, historial, tenedores] = await oNoEncontrado(
+    Promise.all([
+      getCurrentUser(),
+      getPeregrinaByIdAction(id),
+      getHistorialDePeregrinaAction(id),
+      getMisionerosFiltradosAction({}),
+    ]),
+  );
 
   const abierta = historial.find((a) => a.abierta) ?? null;
   // El historial lo lee cualquiera; devolver y corregir, sólo quien carga la

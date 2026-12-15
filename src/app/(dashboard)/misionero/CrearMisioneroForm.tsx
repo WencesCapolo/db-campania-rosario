@@ -97,6 +97,11 @@ export default function CrearMisioneroForm({
   >(null);
   const formulario = useRef<HTMLFormElement>(null);
 
+  /** Una imagen se entrega sólo a alguien de su Diócesis/Localidad (ADR 0018). */
+  const disponiblesDeLaDiocesis = disponibles.filter(
+    (p) => p.diocesisLocalidad.id === diocesisLocalidadId,
+  );
+
   // Dos hooks porque son dos esquemas, y los dos se llaman siempre: cambiar de
   // rama no puede cambiar cuántos hooks corre el componente.
   const validacionPersona = useValidacionAlSalir(createMisioneroSchema);
@@ -285,7 +290,11 @@ export default function CrearMisioneroForm({
 
       <SelectorDeTerritorio
         value={diocesisLocalidadId}
-        onChange={setDiocesisLocalidadId}
+        onChange={(id) => {
+          setDiocesisLocalidadId(id);
+          // Una imagen elegida en otra Diócesis/Localidad ya no se le puede entregar.
+          setPeregrinaId("");
+        }}
       />
 
       <fieldset className="space-y-5 rounded-tarjeta border-2 border-borde p-5">
@@ -345,26 +354,30 @@ export default function CrearMisioneroForm({
         />
 
         {entrega === "existente" &&
-          (disponibles.length === 0 ? (
+          (!diocesisLocalidadId ? (
             <Mensaje tono="aviso">
               <p>
-                No hay imágenes libres. Registrá una nueva acá
-                arriba, o entregale una que esté en otra casa desde «Entregar
-                una imagen», que cierra el período de quien la tiene.
+                Elegí primero la Diócesis/Localidad: una imagen se entrega sólo
+                a alguien de la suya.
+              </p>
+            </Mensaje>
+          ) : disponiblesDeLaDiocesis.length === 0 ? (
+            <Mensaje tono="aviso">
+              <p>
+                No hay imágenes libres en esta Diócesis/Localidad. Registrá una
+                nueva acá arriba, o entregale una que esté en otra casa desde
+                «Entregar una imagen», que cierra el período de quien la tiene.
               </p>
             </Mensaje>
           ) : (
             <Buscador
               etiqueta="Cuál"
-              ayuda="Sólo las que no tiene nadie ahora mismo. Escribí parte del Código o de la numeración anterior."
+              ayuda="Sólo las de esta Diócesis/Localidad que no tiene nadie ahora mismo. Escribí parte del Código o de la numeración anterior."
               placeholder="JOV 00012"
               mono
               value={peregrinaId}
-              opciones={disponibles.map((p) =>
-                opcionDePeregrina(
-                  p,
-                  `${MODALIDAD_LABELS[p.modalidad]}, ${p.diocesisLocalidad.nombre}`,
-                ),
+              opciones={disponiblesDeLaDiocesis.map((p) =>
+                opcionDePeregrina(p, MODALIDAD_LABELS[p.modalidad]),
               )}
               alElegir={setPeregrinaId}
               sinCoincidencias={(b) =>
