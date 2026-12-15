@@ -5,7 +5,6 @@ import SelectorDeTerritorio from "@/modules/territorio/SelectorDeTerritorio";
 import { updateMisioneroAction } from "@/modules/misionero/misionero.router";
 import Boton from "@/components/Boton";
 import Campo from "@/components/Campo";
-import { AYUDA_WHATSAPP } from "@/lib/whatsapp";
 import Eleccion from "@/components/Eleccion";
 import Mensaje from "@/components/Mensaje";
 import type { CentroTipo } from "@/modules/misionero/misionero.schema";
@@ -14,7 +13,11 @@ import {
   updateMisioneroSchema,
   type MisioneroDTO,
 } from "@/modules/misionero/misionero.types";
-import { CampoDeFechaDeConsagracion } from "@/modules/peregrina/CamposDePeregrina";
+import CamposDePersona, {
+  envolver,
+  personaDesde,
+  personaParaElRouter,
+} from "@/modules/misionero/CamposDePersona";
 import { useValidacionAlSalir } from "@/lib/validacion-al-salir";
 import DialogoDeEdicion from "@/components/DialogoDeEdicion";
 import { nombreCompleto } from "@/lib/formato";
@@ -67,14 +70,7 @@ export default function EditarMisioneroForm({
   const [pendiente, empezar] = useTransition();
   const validacion = useValidacionAlSalir(updateMisioneroSchema);
 
-  const [nombre, setNombre] = useState(misionero.nombre);
-  const [apellido, setApellido] = useState(misionero.apellido);
-  const [telefono, setTelefono] = useState(misionero.telefono ?? "");
-  const [whatsapp, setWhatsapp] = useState(misionero.whatsapp ?? "");
-  const [email, setEmail] = useState(misionero.email ?? "");
-  const [fechaConsagracion, setFechaConsagracion] = useState(
-    misionero.fechaConsagracion ?? "",
-  );
+  const [persona, setPersona] = useState(personaDesde(misionero));
   const [diocesisLocalidadId, setDiocesisLocalidadId] = useState<string | null>(
     misionero.diocesisLocalidad.id,
   );
@@ -89,12 +85,7 @@ export default function EditarMisioneroForm({
 
     empezar(async () => {
       const resultado = await updateMisioneroAction(misionero.id, {
-        nombre,
-        apellido,
-        telefono: telefono.trim() || null,
-        whatsapp: whatsapp.trim() || null,
-        email: email.trim() || null,
-        fechaConsagracion: fechaConsagracion || null,
+        ...personaParaElRouter(persona),
         ...(!casado && {
           diocesisLocalidadId: diocesisLocalidadId ?? "",
           centroTipo: centroTipo || null,
@@ -111,35 +102,6 @@ export default function EditarMisioneroForm({
     });
   }
 
-  /** Lo que comparten las cajas de texto: avisar al salir, callar al escribir. */
-  const campo = (
-    nombreDelCampo:       | "nombre"
-      | "apellido"
-      | "telefono"
-      | "whatsapp"
-      | "email"
-      | "centroNombre",
-    valor: string,
-    setValor: (v: string) => void,
-  ) => ({
-    value: valor,
-    error: validacion.error(nombreDelCampo),
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-      setValor(e.target.value);
-      validacion.alEscribir(nombreDelCampo);
-    },
-    onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
-      const texto = e.target.value.trim();
-      // Vacío en un dato opcional es «no se sabe», y llega como null.
-      const obligatorio =
-        nombreDelCampo === "nombre" || nombreDelCampo === "apellido";
-      validacion.alSalir(
-        nombreDelCampo,
-        texto === "" && !obligatorio ? null : texto,
-      );
-    },
-  });
-
   return (
     <form
       className="space-y-6"
@@ -154,53 +116,10 @@ export default function EditarMisioneroForm({
         </Mensaje>
       )}
 
-      <Campo
-        etiqueta="Nombre"
-        required
-        autoComplete="given-name"
-        {...campo("nombre", nombre, setNombre)}
-      />
-      <Campo
-        etiqueta="Apellido"
-        required
-        autoComplete="family-name"
-        {...campo("apellido", apellido, setApellido)}
-      />
-      <Campo
-        etiqueta="Teléfono"
-        ayuda="Opcional."
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        {...campo("telefono", telefono, setTelefono)}
-      />
-      <Campo
-        etiqueta="WhatsApp"
-        ayuda={AYUDA_WHATSAPP}
-        type="tel"
-        inputMode="tel"
-        {...campo("whatsapp", whatsapp, setWhatsapp)}
-      />
-      <Campo
-        etiqueta="Email"
-        ayuda="Opcional."
-        type="email"
-        inputMode="email"
-        autoComplete="email"
-        {...campo("email", email, setEmail)}
-      />
-
-      <CampoDeFechaDeConsagracion
-        etiqueta="Fecha de consagración"
-        valor={fechaConsagracion}
-        error={validacion.error("fechaConsagracion")}
-        onValor={(v) => {
-          setFechaConsagracion(v);
-          validacion.alEscribir("fechaConsagracion");
-        }}
-        onSalir={(v) => {
-          if (v) validacion.alSalir("fechaConsagracion", v);
-        }}
+      <CamposDePersona
+        persona={persona}
+        onCambio={setPersona}
+        validador={envolver(validacion)}
       />
 
       {casado ? (
@@ -230,7 +149,13 @@ export default function EditarMisioneroForm({
 
             <Campo
               etiqueta="Nombre del centro"
-              {...campo("centroNombre", centroNombre, setCentroNombre)}
+              value={centroNombre}
+              error={validacion.error("centroNombre")}
+              onChange={(e) => {
+                setCentroNombre(e.target.value);
+                validacion.alEscribir("centroNombre");
+              }}
+              onBlur={(e) => validacion.alSalir("centroNombre", e.target.value.trim() || null)}
             />
           </fieldset>
         </>

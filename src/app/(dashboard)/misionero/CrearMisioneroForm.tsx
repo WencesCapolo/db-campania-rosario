@@ -6,7 +6,6 @@ import SelectorDeTerritorio from "@/modules/territorio/SelectorDeTerritorio";
 import { altaConEntregaAction } from "@/modules/asignacion/asignacion.router";
 import Boton from "@/components/Boton";
 import Campo from "@/components/Campo";
-import { AYUDA_WHATSAPP } from "@/lib/whatsapp";
 import Eleccion from "@/components/Eleccion";
 import Buscador from "@/components/Buscador";
 import { opcionDePeregrina } from "@/modules/peregrina/OpcionDePeregrina";
@@ -17,23 +16,26 @@ import {
   createMisioneroSchema,
 } from "@/modules/misionero/misionero.types";
 import { createMatrimonioSchema } from "@/modules/misionero/matrimonio.types";
+import CamposDePersona, {
+  CampoDeFechaDePersona,
+  PERSONA_VACIA,
+  envolver,
+  personaParaElRouter,
+  type Persona,
+} from "@/modules/misionero/CamposDePersona";
 import type { PeregrinaDTO } from "@/modules/peregrina/peregrina.types";
 import { MODALIDAD_LABELS } from "@/modules/peregrina/peregrina.types";
 import CamposDePeregrinaForm, {
-  CampoDeFechaDeConsagracion,
   useCamposDePeregrina,
   type Rotulacion,
   OPCIONES_DE_ROTULACION,
 } from "@/modules/peregrina/CamposDePeregrina";
-import {
-  useValidacionAlSalir,
-  type ValidacionAlSalir,
-} from "@/lib/validacion-al-salir";
+import { useValidacionAlSalir } from "@/lib/validacion-al-salir";
 
 /**
  * Cargar un Misionero o un Matrimonio, y opcionalmente la imagen que se lleva.
- * Una página y no pasos: es transcripción. Persona, imagen y `asignar` son tres
- * llamadas sin transacción común, así que una falla parcial se dice en voz alta.
+ * Una página y no pasos: es transcripción. Todo va en una sola transacción
+ * (`altaConEntregaAction`): si la entrega se rechaza, nadie queda cargado.
  */
 
 /** Named so "Guardar y agregar otro" can put the caret back in it. */
@@ -54,192 +56,6 @@ const QUIEN = [
   { valor: "matrimonio", etiqueta: "Sí, es un matrimonio" },
 ];
 
-/**
- * La validación al salir con el nombre del campo como `string`: un formulario,
- * dos esquemas, y `envolver` es el único lugar donde el tipo de la clave se afloja.
- */
-interface Validador {
-  error: (campo: string) => string | undefined;
-  alSalir: (campo: string, valor: unknown) => void;
-  alEscribir: (campo: string) => void;
-  marcar: (campo: string, mensaje: string) => void;
-}
-
-function envolver<T>(v: ValidacionAlSalir<T>): Validador {
-  type Clave = keyof T & string;
-  return {
-    error: (campo) => v.error(campo as Clave),
-    alSalir: (campo, valor) => v.alSalir(campo as Clave, valor),
-    alEscribir: (campo) => v.alEscribir(campo as Clave),
-    marcar: (campo, mensaje) => v.marcar(campo as Clave, mensaje),
-  };
-}
-
-/** Un Nombre y un Apellido, que se repiten cuando hay dos personas. */
-function ParDeNombres({
-  idNombre,
-  deQuien,
-  campoNombre,
-  campoApellido,
-  nombre,
-  apellido,
-  onNombre,
-  onApellido,
-  validador,
-}: {
-  idNombre?: string;
-  /**
-   * De cuál de los dos. Va en la etiqueta y no sólo en la leyenda: la leyenda no
-   * forma parte del nombre accesible, y un lector de pantalla diría «Nombre» dos veces.
-   */
-  deQuien?: string;
-  campoNombre: string;
-  campoApellido: string;
-  nombre: string;
-  apellido: string;
-  onNombre: (valor: string) => void;
-  onApellido: (valor: string) => void;
-  validador: Validador;
-}) {
-  const de = deQuien ? ` (${deQuien})` : "";
-
-  return (
-    <>
-      <Campo
-        id={idNombre}
-        etiqueta={`Nombre${de}`}
-        required
-        autoComplete="given-name"
-        value={nombre}
-        error={validador.error(campoNombre)}
-        onChange={(e) => {
-          onNombre(e.target.value);
-          validador.alEscribir(campoNombre);
-        }}
-        onBlur={(e) => validador.alSalir(campoNombre, e.target.value)}
-      />
-
-      <Campo
-        etiqueta={`Apellido${de}`}
-        required
-        autoComplete="family-name"
-        value={apellido}
-        error={validador.error(campoApellido)}
-        onChange={(e) => {
-          onApellido(e.target.value);
-          validador.alEscribir(campoApellido);
-        }}
-        onBlur={(e) => validador.alSalir(campoApellido, e.target.value)}
-      />
-    </>
-  );
-}
-
-/** El teléfono es de cada persona, no de la casa: el segundo es a quien se llama cuando el primero no atiende. */
-function CampoDeTelefono({
-  nombre = "Teléfono",
-  campo,
-  deQuien,
-  ayuda,
-  valor,
-  onValor,
-  validador,
-}: {
-  nombre?: "Teléfono" | "WhatsApp";
-  campo: string;
-  /** De cuál de los dos, por la misma razón que en `ParDeNombres`. */
-  deQuien?: string;
-  ayuda: string;
-  valor: string;
-  onValor: (valor: string) => void;
-  validador: Validador;
-}) {
-  return (
-    <Campo
-      etiqueta={deQuien ? `${nombre} (${deQuien})` : nombre}
-      ayuda={ayuda}
-      type="tel"
-      inputMode="tel"
-      autoComplete={nombre === "Teléfono" ? "tel" : undefined}
-      value={valor}
-      error={validador.error(campo)}
-      onChange={(e) => {
-        onValor(e.target.value);
-        validador.alEscribir(campo);
-      }}
-      onBlur={(e) => validador.alSalir(campo, e.target.value)}
-    />
-  );
-}
-
-/** El email de una persona, opcional; en un matrimonio, uno por cada uno. */
-function CampoDeEmail({
-  campo,
-  deQuien,
-  valor,
-  onValor,
-  validador,
-}: {
-  campo: string;
-  /** De cuál de los dos, por la misma razón que en `ParDeNombres`. */
-  deQuien?: string;
-  valor: string;
-  onValor: (valor: string) => void;
-  validador: Validador;
-}) {
-  return (
-    <Campo
-      etiqueta={`Email${deQuien ? ` (${deQuien})` : ""}`}
-      ayuda="Opcional."
-      type="email"
-      inputMode="email"
-      autoComplete="email"
-      value={valor}
-      error={validador.error(campo)}
-      onChange={(e) => {
-        onValor(e.target.value);
-        validador.alEscribir(campo);
-      }}
-      onBlur={(e) => {
-        const texto = e.target.value.trim();
-        if (texto) validador.alSalir(campo, texto);
-      }}
-    />
-  );
-}
-
-/** La Fecha de consagración, que es de cada persona y no de la casa. */
-function CampoDeFecha({
-  campo,
-  deQuien,
-  valor,
-  onValor,
-  validador,
-}: {
-  campo: string;
-  /** De cuál de los dos, por la misma razón que en `ParDeNombres`. */
-  deQuien?: string;
-  valor: string;
-  onValor: (valor: string) => void;
-  validador: Validador;
-}) {
-  return (
-    <CampoDeFechaDeConsagracion
-      etiqueta={`Fecha de consagración${deQuien ? ` (${deQuien})` : ""}`}
-      valor={valor}
-      error={validador.error(campo)}
-      onValor={(v) => {
-        onValor(v);
-        validador.alEscribir(campo);
-      }}
-      onSalir={(v) => {
-        // Vacío es «no se sabe», y está bien.
-        if (v) validador.alSalir(campo, v);
-      }}
-    />
-  );
-}
-
 export default function CrearMisioneroForm({
   enListado = false,
   disponibles = [],
@@ -255,24 +71,14 @@ export default function CrearMisioneroForm({
   /** La primera pregunta: una persona sola, o un matrimonio. */
   const [esMatrimonio, setEsMatrimonio] = useState(false);
 
-  const [nombre, setNombre] = useState("");
-  const [apellido, setApellido] = useState("");
-  const [nombreB, setNombreB] = useState("");
-  const [apellidoB, setApellidoB] = useState("");
-  const [fechaConsagracionB, setFechaConsagracionB] = useState("");
-  /** El de la persona, o el de la primera de las dos: nunca uno de la casa. */
-  const [telefono, setTelefono] = useState("");
-  const [telefonoB, setTelefonoB] = useState("");
-  const [whatsapp, setWhatsapp] = useState("");
-  const [whatsappB, setWhatsappB] = useState("");
-  const [email, setEmail] = useState("");
-  const [emailB, setEmailB] = useState("");
+  /** La persona, o la primera de las dos; y la segunda, cuando es un matrimonio. */
+  const [a, setA] = useState<Persona>(PERSONA_VACIA);
+  const [b, setB] = useState<Persona>(PERSONA_VACIA);
   const [diocesisLocalidadId, setDiocesisLocalidadId] = useState<string | null>(
     null,
   );
   const [centroTipo, setCentroTipo] = useState<CentroTipo | "">("");
   const [centroNombre, setCentroNombre] = useState("");
-  const [fechaConsagracion, setFechaConsagracion] = useState("");
 
   const [entrega, setEntrega] = useState<Entrega>("ninguna");
   const [peregrinaId, setPeregrinaId] = useState("");
@@ -300,14 +106,6 @@ export default function CrearMisioneroForm({
     ? envolver(validacionMatrimonio)
     : envolver(validacionPersona);
 
-  // El primer par de nombres es el cónyuge A cuando hay dos, y la persona cuando
-  // hay una. Es el mismo control y cambia contra qué campo del esquema valida.
-  const campoNombre = esMatrimonio ? "nombreA" : "nombre";
-  const campoApellido = esMatrimonio ? "apellidoA" : "apellido";
-  const campoTelefono = esMatrimonio ? "telefonoA" : "telefono";
-  const campoWhatsApp = esMatrimonio ? "whatsappA" : "whatsapp";
-  const campoEmail = esMatrimonio ? "emailA" : "email";
-  const campoFecha = esMatrimonio ? "fechaConsagracionA" : "fechaConsagracion";
 
   function guardar(seguirCargando: boolean) {
     setError(null);
@@ -335,32 +133,11 @@ export default function CrearMisioneroForm({
               tipo: "matrimonio",
               datos: {
                 ...casa,
-                nombreA: nombre,
-                apellidoA: apellido,
-                telefonoA: telefono.trim() || null,
-                whatsappA: whatsapp.trim() || null,
-                emailA: email.trim() || null,
-                fechaConsagracionA: fechaConsagracion || null,
-                nombreB,
-                apellidoB,
-                telefonoB: telefonoB.trim() || null,
-                whatsappB: whatsappB.trim() || null,
-                emailB: emailB.trim() || null,
-                fechaConsagracionB: fechaConsagracionB || null,
+                ...personaParaElRouter(a, "A"),
+                ...personaParaElRouter(b, "B"),
               },
             }
-          : {
-              tipo: "persona",
-              datos: {
-                ...casa,
-                nombre,
-                apellido,
-                telefono: telefono.trim() || null,
-                whatsapp: whatsapp.trim() || null,
-                email: email.trim() || null,
-                fechaConsagracion: fechaConsagracion || null,
-              },
-            },
+          : { tipo: "persona", datos: { ...casa, ...personaParaElRouter(a) } },
         imagen:
           entrega === "nueva"
             ? { tipo: "nueva", datos: datosDeImagen }
@@ -397,18 +174,8 @@ export default function CrearMisioneroForm({
       // The messages belonged to the person just saved; the next one starts clean.
       validacionPersona.limpiar();
       validacionMatrimonio.limpiar();
-      setNombre("");
-      setApellido("");
-      setNombreB("");
-      setApellidoB("");
-      setFechaConsagracionB("");
-      setTelefono("");
-      setTelefonoB("");
-      setWhatsapp("");
-      setWhatsappB("");
-      setEmail("");
-      setEmailB("");
-      setFechaConsagracion("");
+      setA(PERSONA_VACIA);
+      setB(PERSONA_VACIA);
       // La imagen es de esta persona y no del lote: la siguiente arranca sin
       // ninguna, para que nadie entregue dos veces la misma por inercia.
       setEntrega("ninguna");
@@ -479,50 +246,13 @@ export default function CrearMisioneroForm({
               el apellido del otro también lo encuentra.
             </p>
 
-            <ParDeNombres
+            <CamposDePersona
               idNombre={ID_NOMBRE}
+              sufijo="A"
               deQuien="la primera persona"
-              campoNombre={campoNombre}
-              campoApellido={campoApellido}
-              nombre={nombre}
-              apellido={apellido}
-              onNombre={setNombre}
-              onApellido={setApellido}
-              validador={validador}
-            />
-
-            <CampoDeTelefono
-              campo={campoTelefono}
-              deQuien="la primera persona"
-              ayuda="Opcional. Sirve para poder ubicarlos cuando haya que buscar una imagen."
-              valor={telefono}
-              onValor={setTelefono}
-              validador={validador}
-            />
-
-            <CampoDeTelefono
-              nombre="WhatsApp"
-              ayuda={AYUDA_WHATSAPP}
-              campo={campoWhatsApp}
-              deQuien="la primera persona"
-              valor={whatsapp}
-              onValor={setWhatsapp}
-              validador={validador}
-            />
-
-            <CampoDeEmail
-              campo={campoEmail}
-              deQuien="la primera persona"
-              valor={email}
-              onValor={setEmail}
-              validador={validador}
-            />
-
-            <CampoDeFecha
-              campo={campoFecha}
-              deQuien="la primera persona"
-              valor={fechaConsagracion}
-              onValor={setFechaConsagracion}
+              ayudaTelefono="Opcional. Sirve para poder ubicarlos cuando haya que buscar una imagen."
+              persona={a}
+              onCambio={setA}
               validador={validador}
             />
           </fieldset>
@@ -532,97 +262,25 @@ export default function CrearMisioneroForm({
               La segunda persona
             </legend>
 
-            <ParDeNombres
+            <CamposDePersona
+              sufijo="B"
               deQuien="la segunda persona"
-              campoNombre="nombreB"
-              campoApellido="apellidoB"
-              nombre={nombreB}
-              apellido={apellidoB}
-              onNombre={setNombreB}
-              onApellido={setApellidoB}
-              validador={validador}
-            />
-
-            <CampoDeTelefono
-              campo="telefonoB"
-              deQuien="la segunda persona"
-              ayuda="Opcional, y conviene ponerlo: es a quién llamar cuando la primera persona no atiende."
-              valor={telefonoB}
-              onValor={setTelefonoB}
-              validador={validador}
-            />
-
-            <CampoDeTelefono
-              nombre="WhatsApp"
-              ayuda={AYUDA_WHATSAPP}
-              campo="whatsappB"
-              deQuien="la segunda persona"
-              valor={whatsappB}
-              onValor={setWhatsappB}
-              validador={validador}
-            />
-
-            <CampoDeEmail
-              campo="emailB"
-              deQuien="la segunda persona"
-              valor={emailB}
-              onValor={setEmailB}
-              validador={validador}
-            />
-
-            <CampoDeFecha
-              campo="fechaConsagracionB"
-              deQuien="la segunda persona"
-              valor={fechaConsagracionB}
-              onValor={setFechaConsagracionB}
+              ayudaTelefono="Opcional, y conviene ponerlo: es a quién llamar cuando la primera persona no atiende."
+              persona={b}
+              onCambio={setB}
               validador={validador}
             />
           </fieldset>
         </>
       ) : (
-        <>
-          <ParDeNombres
-            idNombre={ID_NOMBRE}
-            campoNombre={campoNombre}
-            campoApellido={campoApellido}
-            nombre={nombre}
-            apellido={apellido}
-            onNombre={setNombre}
-            onApellido={setApellido}
-            validador={validador}
-          />
-
-          <Campo
-            etiqueta="Teléfono"
-            ayuda="Opcional. Sirve para poder ubicarla cuando haya que buscar una imagen."
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            value={telefono}
-            error={validador.error("telefono")}
-            onChange={(e) => {
-              setTelefono(e.target.value);
-              validador.alEscribir("telefono");
-            }}
-            onBlur={(e) => validador.alSalir("telefono", e.target.value)}
-          />
-
-          <CampoDeTelefono
-            nombre="WhatsApp"
-            ayuda={AYUDA_WHATSAPP}
-            campo={campoWhatsApp}
-            valor={whatsapp}
-            onValor={setWhatsapp}
-            validador={validador}
-          />
-
-          <CampoDeEmail
-            campo={campoEmail}
-            valor={email}
-            onValor={setEmail}
-            validador={validador}
-          />
-        </>
+        <CamposDePersona
+          idNombre={ID_NOMBRE}
+          ayudaTelefono="Opcional. Sirve para poder ubicarla cuando haya que buscar una imagen."
+          conFecha={false}
+          persona={a}
+          onCambio={setA}
+          validador={validador}
+        />
       )}
 
       <SelectorDeTerritorio
@@ -664,12 +322,7 @@ export default function CrearMisioneroForm({
 
         {/* En un matrimonio la fecha va arriba, al lado de cada persona. */}
         {!esMatrimonio && (
-          <CampoDeFecha
-            campo={campoFecha}
-            valor={fechaConsagracion}
-            onValor={setFechaConsagracion}
-            validador={validador}
-          />
+          <CampoDeFechaDePersona persona={a} onCambio={setA} validador={validador} />
         )}
       </fieldset>
 
