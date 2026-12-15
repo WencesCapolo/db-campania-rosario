@@ -191,11 +191,6 @@ export default function EditarMatrimonioForm({
   function guardar() {
     setError(null);
 
-    if (!diocesisLocalidadId) {
-      setError("Elegí una Diócesis/Localidad.");
-      return;
-    }
-
     empezar(async () => {
       const resultado = await updateMatrimonioAction(matrimonio.id, {
         nombreA: a.nombre,
@@ -210,7 +205,7 @@ export default function EditarMatrimonioForm({
         whatsappB: b.whatsapp.trim() || null,
         emailB: b.email.trim() || null,
         fechaConsagracionB: b.fechaConsagracion || null,
-        diocesisLocalidadId,
+        diocesisLocalidadId: diocesisLocalidadId ?? "",
         centroTipo: centroTipo || null,
         centroNombre: centroNombre.trim() || null,
       });

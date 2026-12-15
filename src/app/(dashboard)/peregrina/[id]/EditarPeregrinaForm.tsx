@@ -112,15 +112,10 @@ export default function EditarPeregrinaForm({
   function guardar() {
     setError(null);
 
-    if (!diocesisLocalidadId) {
-      setError("Elegí una Diócesis/Localidad.");
-      return;
-    }
-
     const cambios: UpdatePeregrinaInput = {
       tipo,
       modalidad,
-      diocesisLocalidadId,
+      diocesisLocalidadId: diocesisLocalidadId ?? "",
       fechaConsagracion: fechaConsagracion || null,
     };
 

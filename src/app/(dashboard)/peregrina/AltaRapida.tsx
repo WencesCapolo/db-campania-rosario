@@ -62,15 +62,10 @@ export default function AltaRapida({ rotulacion }: { rotulacion: Rotulacion }) {
     const datos = campos.paraAlta(rotulacion);
     if (!datos) return;
 
-    if (!diocesisLocalidadId) {
-      setError("Elegí una Diócesis/Localidad.");
-      return;
-    }
-
     startTransition(async () => {
       const result = await createPeregrinaAction({
         ...datos,
-        diocesisLocalidadId,
+        diocesisLocalidadId: diocesisLocalidadId ?? "",
       });
 
       if (!result.ok) {

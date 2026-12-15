@@ -104,7 +104,7 @@ export const updateMisioneroSchema = z.object({
   whatsapp: whatsappOpcional,
   email: emailOpcional,
   estado: z.enum(misioneroEstadoEnum.enumValues).optional(),
-  diocesisLocalidadId: z.string().min(1).optional(),
+  diocesisLocalidadId: z.string().min(1, "Elegí una Diócesis/Localidad.").optional(),
   centroTipo: z.enum(centroTipoEnum.enumValues).nullish(),
   centroNombre: z.string().trim().max(200).nullish(),
   fechaConsagracion: fechaDeConsagracionSchema,

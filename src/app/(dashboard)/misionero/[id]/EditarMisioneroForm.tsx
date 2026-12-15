@@ -87,11 +87,6 @@ export default function EditarMisioneroForm({
   function guardar() {
     setError(null);
 
-    if (!casado && !diocesisLocalidadId) {
-      setError("Elegí una Diócesis/Localidad.");
-      return;
-    }
-
     empezar(async () => {
       const resultado = await updateMisioneroAction(misionero.id, {
         nombre,
@@ -101,7 +96,7 @@ export default function EditarMisioneroForm({
         email: email.trim() || null,
         fechaConsagracion: fechaConsagracion || null,
         ...(!casado && {
-          diocesisLocalidadId,
+          diocesisLocalidadId: diocesisLocalidadId ?? "",
           centroTipo: centroTipo || null,
           centroNombre: centroNombre.trim() || null,
         }),

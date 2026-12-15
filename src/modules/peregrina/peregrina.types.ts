@@ -177,7 +177,7 @@ export const updatePeregrinaSchema = z.object({
     .enum(ESTADOS_SELECCIONABLES, { message: "Elegí un Estado válido." })
     .optional(),
   modalidad: z.enum(modalidadEnum.enumValues).optional(),
-  diocesisLocalidadId: z.string().min(1).optional(),
+  diocesisLocalidadId: z.string().min(1, "Elegí una Diócesis/Localidad.").optional(),
   numero: numeroDeCodigoSchema.nullable().optional(),
   numeracionAnterior: numeracionAnteriorSchema.nullable().optional(),
   fechaConsagracion: fechaDeConsagracionSchema,
