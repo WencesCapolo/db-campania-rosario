@@ -32,7 +32,7 @@ Router–service–repository, one module per entity under `src/modules/<entity>
 - **`*.schema.ts`** — Drizzle table and enum definitions.
 - **`*.types.ts`** — DTOs and input types. Never leak Drizzle row types past the service.
 
-Shared enums live in the module that owns the independent entity, re-exported by dependents. Imports between modules are one-way, and the chain is `territorio` → `misionero` → `peregrina` → `asignacion` → `tablero` and `planilla`.
+Shared enums live in the module that owns the independent entity, re-exported by dependents. Imports between modules are one-way, and the chain is `territorio` → `misionero` → `peregrina` → `asignacion` → `tablero` and `planilla`. One edge runs back, on purpose: `MisioneroService` and `MatrimonioService` read `AsignacionRepository.findAbiertasDe*` to refuse a baja or a move of territory while an image is in charge. A repository and never a service, and nothing in `asignacion` imports a misionero service except the use case in `asignacion.alta.ts`, so no file imports itself back.
 
 `tablero` is the one module with no table: no schema, no repository. It composes the other three's repositories into the dashboard's figures, and nothing imports it — see ADR 0007. An aggregate over a table belongs in *that table's* repository, beside the filters its list read uses.
 
