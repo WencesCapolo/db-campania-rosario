@@ -1,5 +1,6 @@
 "use server";
 
+import { invalido } from "@/lib/action-result";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/get-current-user";
 import { InvitacionService } from "./invitacion.service";
@@ -26,11 +27,7 @@ export async function invitarAction(
 
   const parsed = invitarSchema.safeParse(input);
   if (!parsed.success) {
-    return {
-      ok: false,
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos.",
-      codigo: "validacion",
-    };
+    return invalido(parsed.error);
   }
 
   const result = await aResultado(() =>

@@ -1,5 +1,6 @@
 "use server";
 
+import { invalido } from "@/lib/action-result";
 import { getCurrentUser } from "@/lib/get-current-user";
 import { revalidatePath } from "next/cache";
 import { AsignacionService } from "./asignacion.service";
@@ -45,20 +46,12 @@ export async function getHistorialDeMisioneroAction(
   return AsignacionService.historialDeMisionero(actor, misioneroId);
 }
 
-/** Los Tenedores con las manos libres; un Matrimonio es una fila (ADR 0010). */
-export async function getTenedoresSinPeregrinaAction(): Promise<
-  TenedorResueltoDTO[]
-> {
+/** Los Tenedores con o sin alguna imagen a cargo; un Matrimonio es una fila (ADR 0010). */
+export async function getTenedoresPorTenenciaAction(
+  tenencia: "con" | "sin"
+): Promise<TenedorResueltoDTO[]> {
   const actor = await getCurrentUser();
-  return AsignacionService.listarTenedoresSinPeregrina(actor);
-}
-
-/** Los Tenedores que tienen alguna imagen a cargo. */
-export async function getTenedoresConPeregrinaAction(): Promise<
-  TenedorResueltoDTO[]
-> {
-  const actor = await getCurrentUser();
-  return AsignacionService.listarTenedoresConPeregrina(actor);
+  return AsignacionService.listarTenedoresPorTenencia(actor, z.enum(["con", "sin"]).parse(tenencia));
 }
 
 /**
@@ -200,20 +193,4 @@ function revalidarTenedor(tenedor: TenedorResueltoDTO): void {
   revalidatePath(`/matrimonio/${tenedor.id}`);
   revalidatePath(`/misionero/${tenedor.matrimonio.misioneroA.id}`);
   revalidatePath(`/misionero/${tenedor.matrimonio.misioneroB.id}`);
-}
-
-/**
- * Users see one message at a time, and the first failing field is the one
- * their cursor is nearest.
- */
-function invalido(error: { issues: { message: string }[] }): {
-  ok: false;
-  error: string;
-  codigo: "validacion";
-} {
-  return {
-    ok: false,
-    error: error.issues[0]?.message ?? "Datos inválidos.",
-    codigo: "validacion",
-  };
 }

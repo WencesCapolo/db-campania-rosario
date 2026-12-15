@@ -10,8 +10,7 @@ import Eleccion from "@/components/Eleccion";
 import Mensaje from "@/components/Mensaje";
 import type { CentroTipo } from "@/modules/misionero/misionero.schema";
 import {
-  CENTRO_LABELS,
-  CENTRO_TIPOS,
+  OPCIONES_DE_CENTRO,
   type MisioneroDTO,
 } from "@/modules/misionero/misionero.types";
 import {
@@ -35,11 +34,6 @@ import { nombreDeTenedor } from "@/lib/formato";
  * nadie (ADR 0010). Se manda todo — una caja vaciada borra el dato — porque lo
  * que se ve es lo que tiene que quedar.
  */
-
-const CENTROS = CENTRO_TIPOS.map((t) => ({
-  valor: t,
-  etiqueta: CENTRO_LABELS[t],
-}));
 
 interface Persona {
   nombre: string;
@@ -273,7 +267,7 @@ export default function EditarMatrimonioForm({
           etiqueta="Tipo de centro"
           vacia="Sin especificar"
           value={centroTipo}
-          opciones={CENTROS}
+          opciones={OPCIONES_DE_CENTRO}
           alElegir={(valor) => setCentroTipo(valor as CentroTipo | "")}
         />
 

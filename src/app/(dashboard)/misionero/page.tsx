@@ -4,8 +4,7 @@ import {
   getMisionerosPaginadosAction,
 } from "@/modules/misionero/misionero.router";
 import {
-  getTenedoresConPeregrinaAction,
-  getTenedoresSinPeregrinaAction,
+  getTenedoresPorTenenciaAction,
   getTenenciasDeTenedoresAction,
 } from "@/modules/asignacion/asignacion.router";
 import { getPeregrinasDisponiblesAction } from "@/modules/peregrina/peregrina.router";
@@ -125,11 +124,7 @@ export default async function MisioneroPage({
     ? await getMisionerosFiltradosAction(filtros)
     : null;
 
-  const porTenencia = tenencia
-    ? tenencia === "sin"
-      ? await getTenedoresSinPeregrinaAction()
-      : await getTenedoresConPeregrinaAction()
-    : null;
+  const porTenencia = tenencia ? await getTenedoresPorTenenciaAction(tenencia) : null;
 
   const clavesConTenencia = porTenencia
     ? new Set(

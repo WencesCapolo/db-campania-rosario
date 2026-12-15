@@ -7,6 +7,7 @@ import {
 import type { MisioneroEstado } from "./misionero.schema";
 import {
   emailOpcional,
+  nombrePersona,
   telefonoOpcional,
   whatsappOpcional,
   type MisioneroDTO,
@@ -79,13 +80,6 @@ export function diocesisDeTenedor(t: TenedorDTO): string {
 }
 
 // ── Inputs ────────────────────────────────────────────────────────────────────
-
-const nombrePersona = (campo: string) =>
-  z
-    .string()
-    .trim()
-    .min(1, `El ${campo} es obligatorio.`)
-    .max(120, `El ${campo} no puede superar los 120 caracteres.`);
 
 /**
  * Both spouses, in one submit. The territory and the Centro appear once; the

@@ -1,5 +1,6 @@
 "use server";
 
+import { invalido } from "@/lib/action-result";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/get-current-user";
 import { TerritorioService } from "./territorio.service";
@@ -135,20 +136,4 @@ export async function darDeBajaDiocesisLocalidadAction(
   if (result.ok) revalidatePath("/admin/territorio");
 
   return result;
-}
-
-/**
- * Users see one message at a time, and the first failing field is the one
- * their cursor is nearest.
- */
-function invalido(error: { issues: { message: string }[] }): {
-  ok: false;
-  error: string;
-  codigo: "validacion";
-} {
-  return {
-    ok: false,
-    error: error.issues[0]?.message ?? "Datos inválidos.",
-    codigo: "validacion",
-  };
 }

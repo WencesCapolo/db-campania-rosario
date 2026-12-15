@@ -7,6 +7,7 @@ import { createPeregrinaAction } from "@/modules/peregrina/peregrina.router";
 import CamposDePeregrinaForm, {
   useCamposDePeregrina,
   type Rotulacion,
+  OPCIONES_DE_ROTULACION,
 } from "@/modules/peregrina/CamposDePeregrina";
 import Boton from "@/components/Boton";
 import Buscador from "@/components/Buscador";
@@ -82,11 +83,6 @@ export default function EntregarImagen({
     </Dialogo>
   );
 }
-
-const ROTULACIONES = [
-  { valor: "nueva", etiqueta: "No, lleva el formato de la Campaña" },
-  { valor: "vieja", etiqueta: "Sí, ya tiene una numeración escrita de antes" },
-] as const;
 
 export function FormularioDeEntrega({
   tenedor,
@@ -206,7 +202,7 @@ export function FormularioDeEntrega({
           etiqueta="¿La imagen ya tiene una numeración escrita?"
           ayuda="Las imágenes que se rotularon antes del formato de la Campaña."
           value={rotulacion}
-          opciones={[...ROTULACIONES]}
+          opciones={OPCIONES_DE_ROTULACION}
           alElegir={(valor) => {
             setRotulacion(valor as Rotulacion);
             campos.validacion.limpiar();

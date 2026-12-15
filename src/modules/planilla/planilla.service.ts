@@ -165,10 +165,7 @@ export class PlanillaService {
     // El filtro de tenencia, como lo hace el listado: la intersección con los
     // Tenedores que tienen —o no— alguna imagen, sin mirar dónde está la imagen.
     if (imagen) {
-      const conOSin =
-        imagen === "sin"
-          ? await AsignacionRepository.findTenedoresSinPeregrina()
-          : await AsignacionRepository.findTenedoresConPeregrina();
+      const conOSin = await AsignacionRepository.findTenedoresPorTenencia(imagen);
       const claves = new Set(conOSin.map((t) => valorDeTenedor(t)));
       roster = roster.filter((f) =>
         claves.has(

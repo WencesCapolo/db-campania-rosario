@@ -2,7 +2,6 @@ import { exigirDiocesisVigente } from "@/modules/territorio/territorio.guardas";
 import { llevaDiocesis } from "@/lib/permissions";
 import { enNombreDe } from "@/db/unidad-de-trabajo";
 import { UserRepository, type UsuarioConIdentidad } from "./user.repository";
-import type { Role } from "./user.schema";
 import type {
   ActualizarUsuarioInput,
   CurrentUser,
@@ -10,15 +9,14 @@ import type {
   UserDTO,
 } from "./user.types";
 import {
-  administraRol,
+  exigirAdministraAlguien,
+  exigirAdministraRol,
+  exigirConfigura,
   exigirRolQueSeDa,
-  configura,
-  rolesAsignables,
 } from "@/lib/authorization/capacidades";
 import { registrarDenegacion } from "@/lib/authorization/registro";
 import {
   ConflictoError,
-  NoAutorizadoError,
   NoEncontradoError,
   ValidacionError,
 } from "@/lib/errors";
@@ -31,40 +29,6 @@ export type MotivoDeRefusa = "sin-usuario" | "dado-de-baja";
  * that only happens through an invitación (ADR 0003).
  */
 export class UserService {
-  // ── Helpers ─────────────────────────────────────────────────────────────────
-
-  private static exigirPuedeAdministrar(
-    actor: CurrentUser,
-    rol: Role,
-    operacion: string
-  ): void {
-    if (administraRol(actor.role, rol)) return;
-
-    registrarDenegacion({
-      actor,
-      operacion,
-      motivo: `intento de administrar el rol ${rol}`,
-    });
-    throw new NoAutorizadoError(
-      "Sólo podés administrar usuarios de un rango menor al tuyo."
-    );
-  }
-
-  /** Listing and managing Usuarios is for anyone who outranks somebody. */
-  private static exigirPuedeAdministrarAlguien(
-    actor: CurrentUser,
-    operacion: string
-  ): void {
-    if (rolesAsignables(actor.role).length > 0) return;
-
-    registrarDenegacion({
-      actor,
-      operacion,
-      motivo: "el rol no administra usuarios",
-    });
-    throw new NoAutorizadoError("Tu rol no administra usuarios.");
-  }
-
   private static toDTO(row: UsuarioConIdentidad): UserDTO {
     return {
       id: row.usuario.id,
@@ -131,7 +95,7 @@ export class UserService {
     opts: { incluirBajas?: boolean } = {}
   ): Promise<UserDTO[]> {
     const operacion = "UserService.listarUsuarios";
-    UserService.exigirPuedeAdministrarAlguien(actor, operacion);
+    exigirAdministraAlguien(actor, operacion);
 
     const rows = await UserRepository.findAllConIdentidad(opts);
     return rows.map(UserService.toDTO);
@@ -146,16 +110,11 @@ export class UserService {
   ): Promise<IdentidadHuerfanaDTO[]> {
     const operacion = "UserService.listarIdentidadesSinUsuario";
 
-    if (!configura(actor.role)) {
-      registrarDenegacion({
-        actor,
-        operacion,
-        motivo: "sólo un rol que configura puede ver identidades sin usuario",
-      });
-      throw new NoAutorizadoError(
-        "Sólo un Asesor Nacional puede ver las identidades sin usuario."
-      );
-    }
+    exigirConfigura(
+      actor,
+      operacion,
+      "Sólo un Asesor Nacional puede ver las identidades sin usuario."
+    );
 
     const rows = await UserRepository.findIdentidadesSinUsuario();
     return rows.map((r) => ({
@@ -179,7 +138,7 @@ export class UserService {
   ): Promise<UserDTO> {
     return enNombreDe(actor, async () => {
       const operacion = "UserService.actualizar";
-      UserService.exigirPuedeAdministrarAlguien(actor, operacion);
+      exigirAdministraAlguien(actor, operacion);
 
       // The last admin demoting themselves would leave nobody who can undo it.
       if (targetId === actor.id) {
@@ -188,8 +147,8 @@ export class UserService {
 
       const actual = await UserService.exigirExistente(actor, targetId, operacion);
 
-      UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
-      UserService.exigirPuedeAdministrar(actor, input.rol, operacion);
+      exigirAdministraRol(actor, actual.role, operacion);
+      exigirAdministraRol(actor, input.rol, operacion);
       // Keeping a rol no longer in use is allowed (a new Diócesis/Localidad for
       // an existing Dirigente Joven); moving somebody into it is not (ADR 0022).
       if (input.rol !== actual.role) exigirRolQueSeDa(actor, input.rol, operacion);
@@ -217,7 +176,7 @@ export class UserService {
   ): Promise<UserDTO> {
     return enNombreDe(actor, async () => {
       const operacion = "UserService.darDeBaja";
-      UserService.exigirPuedeAdministrarAlguien(actor, operacion);
+      exigirAdministraAlguien(actor, operacion);
 
       if (targetId === actor.id) {
         throw new ValidacionError("No podés darte de baja a vos mismo.");
@@ -231,7 +190,7 @@ export class UserService {
         operacion,
         { incluirBajas: true }
       );
-      UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
+      exigirAdministraRol(actor, actual.role, operacion);
 
       const row = await UserRepository.darDeBaja(targetId);
       if (!row) throw new ConflictoError("Ese usuario ya estaba dado de baja.");
@@ -246,12 +205,12 @@ export class UserService {
   ): Promise<UserDTO> {
     return enNombreDe(actor, async () => {
       const operacion = "UserService.reactivar";
-      UserService.exigirPuedeAdministrarAlguien(actor, operacion);
+      exigirAdministraAlguien(actor, operacion);
 
       const actual = await UserService.exigirExistente(actor, targetId, operacion, {
         incluirBajas: true,
       });
-      UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
+      exigirAdministraRol(actor, actual.role, operacion);
       // A loading rol's account comes back only with a Diócesis/Localidad.
       if (llevaDiocesis(actual.role) && actual.diocesisLocalidadId === null) {
         throw new ValidacionError(

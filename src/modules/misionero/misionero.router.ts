@@ -1,5 +1,6 @@
 "use server";
 
+import { invalido } from "@/lib/action-result";
 import { getCurrentUser } from "@/lib/get-current-user";
 import { MisioneroService } from "./misionero.service";
 import { revalidatePath } from "next/cache";
@@ -130,20 +131,4 @@ export async function getMisionerosPaginadosAction(
   const parsedFiltros = filtrosDeMisioneroSchema.parse(filtros ?? {});
   const parsedPagina = paginaSchema.parse(pagina ?? 1);
   return MisioneroService.listPagina(actor, parsedFiltros, parsedPagina);
-}
-
-/**
- * Users see one message at a time, and the first failing field is the one
- * their cursor is nearest.
- */
-function invalido(error: { issues: { message: string }[] }): {
-  ok: false;
-  error: string;
-  codigo: "validacion";
-} {
-  return {
-    ok: false,
-    error: error.issues[0]?.message ?? "Datos inválidos.",
-    codigo: "validacion",
-  };
 }

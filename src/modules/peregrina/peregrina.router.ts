@@ -1,5 +1,6 @@
 "use server";
 
+import { invalido } from "@/lib/action-result";
 import { getCurrentUser } from "@/lib/get-current-user";
 import { PeregrinaService } from "./peregrina.service";
 import { revalidatePath } from "next/cache";
@@ -52,11 +53,7 @@ export async function createPeregrinaAction(
 
   const parsed = createPeregrinaSchema.safeParse(input);
   if (!parsed.success) {
-    return {
-      ok: false,
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos.",
-      codigo: "validacion",
-    };
+    return invalido(parsed.error);
   }
 
   const result = await aResultado(() =>
@@ -76,11 +73,7 @@ export async function updatePeregrinaAction(
 
   const parsed = updatePeregrinaSchema.safeParse(input);
   if (!parsed.success) {
-    return {
-      ok: false,
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos.",
-      codigo: "validacion",
-    };
+    return invalido(parsed.error);
   }
 
   const result = await aResultado(() =>
@@ -123,11 +116,7 @@ export async function generarCodigoAction(
 
   const parsed = numeroDeCodigoSchema.optional().safeParse(numero);
   if (!parsed.success) {
-    return {
-      ok: false,
-      error: parsed.error.issues[0]?.message ?? "Número inválido.",
-      codigo: "validacion",
-    };
+    return invalido(parsed.error);
   }
 
   const result = await aResultado(() =>

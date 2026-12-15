@@ -72,31 +72,56 @@ export function rolesAsignables(actor: Role): Role[] {
   return ROLE_HIERARCHY.filter((rol) => administraRol(actor, rol) && seDaElRol(rol));
 }
 
-/** Refuses a rol that may hand out no rol at all: it invites nobody, and sees no pending list. */
-export function exigirPuedeInvitar(actor: CurrentUser, operacion: string): void {
+/** Refuses a rol that does not configure. `mensaje` names what was refused. */
+export function exigirConfigura(actor: CurrentUser, operacion: string, mensaje: string): void {
+  if (configura(actor.role)) return;
+
+  registrarDenegacion({ actor, operacion, motivo: "el rol no configura" });
+  throw new NoAutorizadoError(mensaje);
+}
+
+/** Refuses managing a Usuario, or an invitation, of a rol this Actor does not outrank. */
+export function exigirAdministraRol(
+  actor: CurrentUser,
+  rol: Role,
+  operacion: string,
+  mensaje = "Sólo podés administrar usuarios de un rango menor al tuyo."
+): void {
+  if (administraRol(actor.role, rol)) return;
+
+  registrarDenegacion({ actor, operacion, motivo: `intento de administrar el rol ${rol}` });
+  throw new NoAutorizadoError(mensaje);
+}
+
+/** Refuses a rol that manages nobody: it lists no Usuarios and invites nobody. */
+export function exigirAdministraAlguien(
+  actor: CurrentUser,
+  operacion: string,
+  mensaje = "Tu rol no administra usuarios."
+): void {
   if (rolesAsignables(actor.role).length > 0) return;
 
-  registrarDenegacion({ actor, operacion, motivo: "el rol no puede invitar a nadie" });
-  throw new NoAutorizadoError(
+  registrarDenegacion({ actor, operacion, motivo: "el rol no administra a nadie" });
+  throw new NoAutorizadoError(mensaje);
+}
+
+export function exigirPuedeInvitar(actor: CurrentUser, operacion: string): void {
+  exigirAdministraAlguien(
+    actor,
+    operacion,
     "Tu rol no puede invitar usuarios. Pedíselo a un Asesor Nacional."
   );
 }
 
 /** Refuses an invitation to a rol this Actor may not hand out. */
-export function exigirPuedeInvitarAlRol(
-  actor: CurrentUser,
-  rol: Role,
-  operacion: string
-): void {
-  if (administraRol(actor.role, rol)) {
-    exigirRolQueSeDa(actor, rol, operacion);
-    return;
-  }
-
-  registrarDenegacion({ actor, operacion, motivo: `intento de invitar al rol ${rol}` });
-  throw new NoAutorizadoError(
+export function exigirPuedeInvitarAlRol(actor: CurrentUser, rol: Role, operacion: string): void {
+  exigirAdministraRol(
+    actor,
+    rol,
+    operacion,
     "No podés invitar a alguien con ese rol: sólo podés invitar por debajo del tuyo."
   );
+  exigirRolQueSeDa(actor, rol, operacion);
 }
 
 /** The one Modalidad a rol is bound to, or null when it loads all of them. */

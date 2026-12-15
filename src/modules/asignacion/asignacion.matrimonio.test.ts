@@ -207,17 +207,13 @@ describe("las imágenes de un Matrimonio se ven en cada lectura", () => {
 
     // La pareja es **un** Tenedor: aparece una vez del lado «con», y ninguno de
     // los cónyuges aparece por su cuenta.
-    const ocupados = await AsignacionService.listarTenedoresConPeregrina(
-      responsable
-    );
+    const ocupados = await AsignacionService.listarTenedoresPorTenencia(responsable, "con");
     expect(ocupados.map((t) => [t.tipo, t.id])).toEqual([
       ["matrimonio", parejaId],
     ]);
     expect(nombreDeTenedor(ocupados[0]!)).toBe("Ana Álvarez y Juan Benítez");
 
-    const libres = await AsignacionService.listarTenedoresSinPeregrina(
-      responsable
-    );
+    const libres = await AsignacionService.listarTenedoresPorTenencia(responsable, "sin");
     expect(libres.map((t) => [t.tipo, t.id])).toEqual([
       ["persona", soltera.id],
     ]);
@@ -225,9 +221,7 @@ describe("las imágenes de un Matrimonio se ven en cada lectura", () => {
 
   it("una pareja sin imagen está del lado «sin», y tampoco dos veces", async () => {
     // La mitad negativa: atrapa una implementación que devuelva cero parejas.
-    const libres = await AsignacionService.listarTenedoresSinPeregrina(
-      responsable
-    );
+    const libres = await AsignacionService.listarTenedoresPorTenencia(responsable, "sin");
     expect(libres.map((t) => [t.tipo, t.id]).sort()).toEqual(
       [
         ["matrimonio", parejaId],
@@ -235,9 +229,7 @@ describe("las imágenes de un Matrimonio se ven en cada lectura", () => {
       ].sort()
     );
 
-    const ocupados = await AsignacionService.listarTenedoresConPeregrina(
-      responsable
-    );
+    const ocupados = await AsignacionService.listarTenedoresPorTenencia(responsable, "con");
     expect(ocupados).toEqual([]);
   });
 

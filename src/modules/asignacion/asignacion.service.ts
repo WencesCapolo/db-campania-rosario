@@ -247,23 +247,15 @@ export class AsignacionService {
     return [...porTenedor.values()];
   }
 
-  /** Tenedores with their hands free, filtered by the holder's territory (a couple's is spouse A's). */
-  static async listarTenedoresSinPeregrina(
+  /** Tenedores with or without an image in their charge, by the holder's territory (a couple's is spouse A's). */
+  static async listarTenedoresPorTenencia(
     actor: CurrentUser,
+    tenencia: "con" | "sin",
     filtros: FiltrosTerritoriales = {}
   ): Promise<TenedorResueltoDTO[]> {
-    return AsignacionRepository.findTenedoresSinPeregrina(
-      acotarALaDiocesis(actor, filtros, "AsignacionService.listarTenedoresSinPeregrina")
-    );
-  }
-
-  /** Tenedores holding at least one image — the other half of the listado's tenencia filter. */
-  static async listarTenedoresConPeregrina(
-    actor: CurrentUser,
-    filtros: FiltrosTerritoriales = {}
-  ): Promise<TenedorResueltoDTO[]> {
-    return AsignacionRepository.findTenedoresConPeregrina(
-      acotarALaDiocesis(actor, filtros, "AsignacionService.listarTenedoresConPeregrina")
+    return AsignacionRepository.findTenedoresPorTenencia(
+      tenencia,
+      acotarALaDiocesis(actor, filtros, "AsignacionService.listarTenedoresPorTenencia")
     );
   }
 

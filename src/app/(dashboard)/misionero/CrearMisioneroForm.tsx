@@ -16,8 +16,7 @@ import { opcionDePeregrina } from "@/modules/peregrina/OpcionDePeregrina";
 import Mensaje from "@/components/Mensaje";
 import type { CentroTipo } from "@/modules/misionero/misionero.schema";
 import {
-  CENTRO_LABELS,
-  CENTRO_TIPOS,
+  OPCIONES_DE_CENTRO,
   createMisioneroSchema,
 } from "@/modules/misionero/misionero.types";
 import {
@@ -31,6 +30,7 @@ import CamposDePeregrinaForm, {
   useCamposDePeregrina,
   type DatosParaAlta,
   type Rotulacion,
+  OPCIONES_DE_ROTULACION,
 } from "@/modules/peregrina/CamposDePeregrina";
 import { nombreDeTenedor } from "@/lib/formato";
 import {
@@ -44,11 +44,6 @@ import {
  * llamadas sin transacción común, así que una falla parcial se dice en voz alta.
  */
 
-const CENTROS = CENTRO_TIPOS.map((t) => ({
-  valor: t,
-  etiqueta: CENTRO_LABELS[t],
-}));
-
 /** Named so "Guardar y agregar otro" can put the caret back in it. */
 const ID_NOMBRE = "misionero-nombre";
 
@@ -59,11 +54,6 @@ const ENTREGAS: { valor: Entrega; etiqueta: string }[] = [
   { valor: "ninguna", etiqueta: "Ninguna por ahora" },
   { valor: "existente", etiqueta: "Una imagen ya registrada" },
   { valor: "nueva", etiqueta: "Una imagen nueva, que registro ahora" },
-];
-
-const ROTULACIONES = [
-  { valor: "nueva", etiqueta: "No, lleva el formato de la Campaña" },
-  { valor: "vieja", etiqueta: "Sí, ya tiene una numeración escrita de antes" },
 ];
 
 /** Una persona sola, o un matrimonio: la primera pregunta de la pantalla. */
@@ -726,7 +716,7 @@ export default function CrearMisioneroForm({
           etiqueta="Tipo de centro"
           vacia="Sin especificar"
           value={centroTipo}
-          opciones={CENTROS}
+          opciones={OPCIONES_DE_CENTRO}
           alElegir={(valor) => setCentroTipo(valor as CentroTipo | "")}
         />
 
@@ -805,7 +795,7 @@ export default function CrearMisioneroForm({
               etiqueta="¿La imagen ya tiene una numeración escrita?"
               ayuda="Las imágenes que se rotularon antes del formato de la Campaña."
               value={rotulacion}
-              opciones={ROTULACIONES}
+              opciones={OPCIONES_DE_ROTULACION}
               alElegir={(valor) => {
                 setRotulacion(valor as Rotulacion);
                 imagenNueva.validacion.limpiar();

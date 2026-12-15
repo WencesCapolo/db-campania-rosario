@@ -23,6 +23,11 @@ export const CENTRO_LABELS: Record<CentroTipo, string> = {
 
 export const CENTRO_TIPOS: readonly CentroTipo[] = centroTipoEnum.enumValues;
 
+export const OPCIONES_DE_CENTRO = CENTRO_TIPOS.map((t) => ({
+  valor: t,
+  etiqueta: CENTRO_LABELS[t],
+}));
+
 // ── DTO (what the UI receives) ────────────────────────────────────────────────
 
 export interface MisioneroDTO {
@@ -52,7 +57,7 @@ export interface MisioneroDTO {
 // ── Inputs ────────────────────────────────────────────────────────────────────
 
 /** A factory, so each half of the name has its own message under its own field. */
-const nombrePersona = (campo: string) =>
+export const nombrePersona = (campo: string) =>
   z
     .string()
     .trim()

@@ -1,5 +1,6 @@
 "use server";
 
+import { invalido } from "@/lib/action-result";
 import { getCurrentUser } from "@/lib/get-current-user";
 import { UserService } from "./user.service";
 import { revalidatePath } from "next/cache";
@@ -35,11 +36,7 @@ export async function actualizarUsuarioAction(
 
     const parsed = actualizarUsuarioSchema.safeParse(input);
     if (!parsed.success) {
-        return {
-            ok: false,
-            error: parsed.error.issues[0]?.message ?? "Datos inválidos.",
-            codigo: "validacion",
-        };
+        return invalido(parsed.error);
     }
 
     const result = await aResultado(() =>

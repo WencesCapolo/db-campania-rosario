@@ -15,11 +15,9 @@ import type {
   UsoTerritorio,
 } from "./territorio.types";
 import type { CurrentUser } from "@/modules/user/user.types";
-import { configura, diocesisPropia } from "@/lib/authorization/capacidades";
-import { registrarDenegacion } from "@/lib/authorization/registro";
+import { diocesisPropia, exigirConfigura } from "@/lib/authorization/capacidades";
 import {
   ConflictoError,
-  NoAutorizadoError,
   NoEncontradoError,
   ValidacionError,
 } from "@/lib/errors";
@@ -41,17 +39,6 @@ export class TerritorioService {
     };
   }
 
-  /** Changing the canonical list is configuration (`configura`). */
-  private static exigirQueConfigura(actor: CurrentUser, operacion: string): void {
-    if (configura(actor.role)) return;
-
-    registrarDenegacion({
-      actor,
-      operacion,
-      motivo: "sólo un rol que configura administra el territorio",
-    });
-    throw new NoAutorizadoError(NO_AUTORIZADO_TERRITORIO);
-  }
 
   // ── Reads ───────────────────────────────────────────────────────────────────
 
@@ -85,7 +72,7 @@ export class TerritorioService {
     actor: CurrentUser,
     id: string
   ): Promise<UsoTerritorio> {
-    TerritorioService.exigirQueConfigura(actor, "TerritorioService.usoDeDiocesisLocalidad");
+    exigirConfigura(actor, "TerritorioService.usoDeDiocesisLocalidad", NO_AUTORIZADO_TERRITORIO);
     return TerritorioRepository.countUsoDiocesisLocalidad(id);
   }
 
@@ -93,7 +80,7 @@ export class TerritorioService {
     actor: CurrentUser,
     id: string
   ): Promise<UsoTerritorio> {
-    TerritorioService.exigirQueConfigura(actor, "TerritorioService.usoDeProvincia");
+    exigirConfigura(actor, "TerritorioService.usoDeProvincia", NO_AUTORIZADO_TERRITORIO);
     return TerritorioRepository.countUsoProvincia(id);
   }
 
@@ -104,7 +91,7 @@ export class TerritorioService {
     input: CrearProvinciaInput
   ): Promise<ProvinciaDTO> {
     return enNombreDe(actor, async () => {
-      TerritorioService.exigirQueConfigura(actor, "TerritorioService.crearProvincia");
+      exigirConfigura(actor, "TerritorioService.crearProvincia", NO_AUTORIZADO_TERRITORIO);
 
       const yaExiste = await TerritorioRepository.findProvinciaByNombre(
         normalizarNombre(input.nombre)
@@ -128,7 +115,7 @@ export class TerritorioService {
     input: RenombrarProvinciaInput
   ): Promise<ProvinciaDTO> {
     return enNombreDe(actor, async () => {
-      TerritorioService.exigirQueConfigura(actor, "TerritorioService.renombrarProvincia");
+      exigirConfigura(actor, "TerritorioService.renombrarProvincia", NO_AUTORIZADO_TERRITORIO);
 
       const colision = await TerritorioRepository.findProvinciaByNombre(
         normalizarNombre(input.nombre)
@@ -151,7 +138,7 @@ export class TerritorioService {
     id: string
   ): Promise<ProvinciaDTO> {
     return enNombreDe(actor, async () => {
-      TerritorioService.exigirQueConfigura(actor, "TerritorioService.darDeBajaProvincia");
+      exigirConfigura(actor, "TerritorioService.darDeBajaProvincia", NO_AUTORIZADO_TERRITORIO);
 
       const uso = await TerritorioRepository.countUsoProvincia(id);
       if (uso.peregrinas > 0 || uso.misioneros > 0) {
@@ -174,10 +161,7 @@ export class TerritorioService {
     input: CrearDiocesisLocalidadInput
   ): Promise<DiocesisLocalidadDTO> {
     return enNombreDe(actor, async () => {
-      TerritorioService.exigirQueConfigura(
-        actor,
-        "TerritorioService.crearDiocesisLocalidad"
-      );
+      exigirConfigura(actor, "TerritorioService.crearDiocesisLocalidad", NO_AUTORIZADO_TERRITORIO);
 
       const provincia = await TerritorioRepository.findProvinciaById(
         input.provinciaId
@@ -215,10 +199,7 @@ export class TerritorioService {
     input: EditarDiocesisLocalidadInput
   ): Promise<DiocesisLocalidadDTO> {
     return enNombreDe(actor, async () => {
-      TerritorioService.exigirQueConfigura(
-        actor,
-        "TerritorioService.editarDiocesisLocalidad"
-      );
+      exigirConfigura(actor, "TerritorioService.editarDiocesisLocalidad", NO_AUTORIZADO_TERRITORIO);
 
       const actual = await TerritorioRepository.findDiocesisLocalidadById(input.id);
       if (!actual) throw new NoEncontradoError("No existe esa Diócesis/Localidad.");
@@ -256,10 +237,7 @@ export class TerritorioService {
     id: string
   ): Promise<DiocesisLocalidadDTO> {
     return enNombreDe(actor, async () => {
-      TerritorioService.exigirQueConfigura(
-        actor,
-        "TerritorioService.darDeBajaDiocesisLocalidad"
-      );
+      exigirConfigura(actor, "TerritorioService.darDeBajaDiocesisLocalidad", NO_AUTORIZADO_TERRITORIO);
 
       const actual = await TerritorioRepository.findDiocesisLocalidadById(id);
       if (!actual) throw new NoEncontradoError("No existe esa Diócesis/Localidad.");

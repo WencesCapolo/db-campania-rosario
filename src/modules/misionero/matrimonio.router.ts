@@ -1,5 +1,6 @@
 "use server";
 
+import { invalido } from "@/lib/action-result";
 import { getCurrentUser } from "@/lib/get-current-user";
 import { revalidatePath } from "next/cache";
 import { MatrimonioService } from "./matrimonio.service";
@@ -71,20 +72,4 @@ export async function darDeBajaMatrimonioAction(
   }
 
   return result;
-}
-
-/**
- * Users see one message at a time, and the first failing field is the one
- * their cursor is nearest.
- */
-function invalido(error: { issues: { message: string }[] }): {
-  ok: false;
-  error: string;
-  codigo: "validacion";
-} {
-  return {
-    ok: false,
-    error: error.issues[0]?.message ?? "Datos inválidos.",
-    codigo: "validacion",
-  };
 }

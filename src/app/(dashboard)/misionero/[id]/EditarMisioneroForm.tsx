@@ -10,8 +10,7 @@ import Eleccion from "@/components/Eleccion";
 import Mensaje from "@/components/Mensaje";
 import type { CentroTipo } from "@/modules/misionero/misionero.schema";
 import {
-  CENTRO_LABELS,
-  CENTRO_TIPOS,
+  OPCIONES_DE_CENTRO,
   updateMisioneroSchema,
   type MisioneroDTO,
 } from "@/modules/misionero/misionero.types";
@@ -31,11 +30,6 @@ import { nombreCompleto } from "@/lib/formato";
  * corrigen en la ficha del matrimonio para los dos a la vez. El servicio rechaza
  * lo mismo; esconderlo es para no ofrecer algo que va a decir que no.
  */
-
-const CENTROS = CENTRO_TIPOS.map((t) => ({
-  valor: t,
-  etiqueta: CENTRO_LABELS[t],
-}));
 
 /**
  * El botón y el diálogo, del lado del cliente. La ficha es un componente de
@@ -235,7 +229,7 @@ export default function EditarMisioneroForm({
               etiqueta="Tipo de centro"
               vacia="Sin especificar"
               value={centroTipo}
-              opciones={CENTROS}
+              opciones={OPCIONES_DE_CENTRO}
               alElegir={(valor) => setCentroTipo(valor as CentroTipo | "")}
             />
 

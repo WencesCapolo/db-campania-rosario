@@ -1,3 +1,4 @@
+import { mensajeDeBajaConPendientes } from "./baja";
 import { enNombreDe } from "@/db/unidad-de-trabajo";
 import {
   MisioneroRepository,
@@ -243,7 +244,10 @@ export class MisioneroService {
         await AsignacionRepository.findAbiertasDeMisionero(id);
       if (pendientes.length > 0) {
         throw new ConflictoError(
-          MisioneroService.mensajeDePendientes(actual, pendientes)
+          mensajeDeBajaConPendientes(
+            `a ${actual.misionero.nombre} ${actual.misionero.apellido}`,
+            pendientes
+          )
         );
       }
 
@@ -269,25 +273,6 @@ export class MisioneroService {
   }
 
   // ── Helpers privados ───────────────────────────────────────────────────────
-
-  /** Says which Peregrina is outstanding, so the refusal is a next step. */
-  private static mensajeDePendientes(
-    actual: MisioneroConTerritorio,
-    pendientes: { peregrinaIdentificacion: string }[]
-  ): string {
-    const nombre = `${actual.misionero.nombre} ${actual.misionero.apellido}`;
-    const identificaciones = pendientes
-      .map((p) => p.peregrinaIdentificacion)
-      .join(", ");
-    const cuantas =
-      pendientes.length === 1
-        ? `la Peregrina ${identificaciones}`
-        : `${pendientes.length} Peregrinas a cargo: ${identificaciones}`;
-    return (
-      `No se puede dar de baja a ${nombre}: todavía tiene ${cuantas}. ` +
-      "Registrá primero que fue devuelta o que pasó a otro Misionero."
-    );
-  }
 
   /** Reads a row back after a write, by primary key. */
   private static async leerUno(id: string): Promise<MisioneroDTO> {

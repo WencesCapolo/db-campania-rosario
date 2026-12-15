@@ -1,3 +1,4 @@
+import { mensajeDeBajaConPendientes } from "./baja";
 import { enNombreDe } from "@/db/unidad-de-trabajo";
 import {
   MatrimonioRepository,
@@ -12,10 +13,7 @@ import type {
 import type { CurrentUser } from "@/modules/user/user.types";
 import { exigirDiocesisVigente } from "@/modules/territorio/territorio.guardas";
 import { nombreDeTenedor } from "@/lib/formato";
-import {
-  AsignacionRepository,
-  type AsignacionCompleta,
-} from "@/modules/asignacion/asignacion.repository";
+import { AsignacionRepository } from "@/modules/asignacion/asignacion.repository";
 import { ConflictoError, NoEncontradoError } from "@/lib/errors";
 import { exigirDiocesis } from "@/lib/authorization/capacidades";
 
@@ -188,7 +186,16 @@ export class MatrimonioService {
         await AsignacionRepository.findAbiertasDeMatrimonio(id);
       if (pendientes.length > 0) {
         throw new ConflictoError(
-          MatrimonioService.mensajeDePendientes(actual, pendientes)
+          mensajeDeBajaConPendientes(
+            `al matrimonio ${nombreDeTenedor({
+              tipo: "matrimonio",
+              matrimonio: {
+                misioneroA: actual.esposoA.misionero,
+                misioneroB: actual.esposoB.misionero,
+              },
+            })}`,
+            pendientes
+          )
         );
       }
 
@@ -229,32 +236,6 @@ export class MatrimonioService {
     }
 
     return row;
-  }
-
-  /** Every Código still in the house, so the refusal has a way out. */
-  private static mensajeDePendientes(
-    actual: MatrimonioConEsposos,
-    pendientes: AsignacionCompleta[]
-  ): string {
-    const nombre = nombreDeTenedor({
-      tipo: "matrimonio",
-      matrimonio: {
-        misioneroA: actual.esposoA.misionero,
-        misioneroB: actual.esposoB.misionero,
-      },
-    });
-
-    const identificaciones = pendientes
-      .map((p) => p.peregrinaIdentificacion)
-      .join(", ");
-    const cuantas =
-      pendientes.length === 1
-        ? `la Peregrina ${identificaciones}`
-        : `${pendientes.length} Peregrinas a cargo: ${identificaciones}`;
-    return (
-      `No se puede dar de baja al matrimonio ${nombre}: todavía tiene ${cuantas}. ` +
-      "Registrá primero que fue devuelta o que pasó a otro Misionero."
-    );
   }
 
   /** Reads a couple back after a write, by primary key. */

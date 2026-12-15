@@ -11,14 +11,13 @@ import type {
 import { UserRepository } from "@/modules/user/user.repository";
 import type { CurrentUser } from "@/modules/user/user.types";
 import {
-  administraRol,
+  exigirAdministraRol,
   exigirPuedeInvitar,
   exigirPuedeInvitarAlRol,
 } from "@/lib/authorization/capacidades";
 import { registrarDenegacion } from "@/lib/authorization/registro";
 import {
   ConflictoError,
-  NoAutorizadoError,
   NoEncontradoError,
   ValidacionError,
 } from "@/lib/errors";
@@ -109,16 +108,12 @@ export class InvitacionService {
         throw new NoEncontradoError("No existe esa invitación.");
       }
 
-      if (!administraRol(actor.role, actual.rol)) {
-        registrarDenegacion({
-          actor,
-          operacion,
-          motivo: `intento de revocar una invitación al rol ${actual.rol}`,
-        });
-        throw new NoAutorizadoError(
-          "No podés revocar una invitación a un rol que no podés administrar."
-        );
-      }
+      exigirAdministraRol(
+        actor,
+        actual.rol,
+        operacion,
+        "No podés revocar una invitación a un rol que no podés administrar."
+      );
 
       const row = await InvitacionRepository.marcarRevocada(id);
       if (!row) {

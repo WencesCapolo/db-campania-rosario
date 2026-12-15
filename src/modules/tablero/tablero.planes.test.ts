@@ -332,7 +332,7 @@ describe("los planes del tablero, con volumen", () => {
       AsignacionRepository.findPeregrinasEstancadas(180, unaDiocesis)
     );
     const sinPeregrina = await planes(() =>
-      AsignacionRepository.findTenedoresSinPeregrina(unaDiocesis)
+      AsignacionRepository.findTenedoresPorTenencia("sin", unaDiocesis)
     );
     const [personasLibres, parejasLibres] = sinPeregrina;
 

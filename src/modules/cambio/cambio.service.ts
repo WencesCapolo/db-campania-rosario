@@ -1,6 +1,4 @@
-import { configura } from "@/lib/authorization/capacidades";
-import { registrarDenegacion } from "@/lib/authorization/registro";
-import { NoAutorizadoError } from "@/lib/errors";
+import { exigirConfigura } from "@/lib/authorization/capacidades";
 import {
   armarPagina,
   cantidadDePaginas,
@@ -23,14 +21,7 @@ export class CambioService {
     filtros: FiltrosDeCambios,
     pagina = 1,
   ): Promise<Pagina<CambioDTO>> {
-    if (!configura(actor.role)) {
-      registrarDenegacion({
-        actor,
-        operacion: "CambioService.listPagina",
-        motivo: "sólo un rol que configura lee el registro de cambios",
-      });
-      throw new NoAutorizadoError("Tu rol no ve el registro de cambios.");
-    }
+    exigirConfigura(actor, "CambioService.listPagina", "Tu rol no ve el registro de cambios.");
 
     const total = await CambioRepository.count(filtros);
     const actual = paginaExistente(pagina, cantidadDePaginas(total));

@@ -541,18 +541,12 @@ export class AsignacionRepository {
     });
   }
 
-  /** Tenedores with no image in their charge, by the holder's territory. */
-  static async findTenedoresSinPeregrina(
+  /** Tenedores with ("con") or without ("sin") an image in their charge, by the holder's territory. */
+  static async findTenedoresPorTenencia(
+    tenencia: "con" | "sin",
     filtros: FiltrosTerritoriales = {}
   ): Promise<TenedorResueltoDTO[]> {
-    return tenedoresPorTenencia(filtros, "sin");
-  }
-
-  /** Tenedores with at least one image in their charge: the same predicate, read the other way. */
-  static async findTenedoresConPeregrina(
-    filtros: FiltrosTerritoriales = {}
-  ): Promise<TenedorResueltoDTO[]> {
-    return tenedoresPorTenencia(filtros, "con");
+    return tenedoresPorTenencia(filtros, tenencia);
   }
 
   /**

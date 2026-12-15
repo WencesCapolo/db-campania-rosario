@@ -27,6 +27,11 @@ import {
 
 export type Rotulacion = "nueva" | "vieja";
 
+export const OPCIONES_DE_ROTULACION: { valor: Rotulacion; etiqueta: string }[] = [
+  { valor: "nueva", etiqueta: "No, lleva el formato de la Campaña" },
+  { valor: "vieja", etiqueta: "Sí, ya tiene una numeración escrita de antes" },
+];
+
 export interface DatosDePeregrina {
   /** Texto, porque es lo que hay en la caja; se vuelve número al guardar. */
   numero: string;
