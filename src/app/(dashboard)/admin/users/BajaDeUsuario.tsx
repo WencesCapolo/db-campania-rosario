@@ -7,13 +7,7 @@ import {
 } from "@/modules/user/user.router";
 
 /**
- * Quitar un acceso, o devolverlo — historia 15.
- *
- * `UserService.darDeBaja` was written and tested in issue #2 and had no control
- * anywhere, so the screen could list who had access and not end it. That is the
- * gap worth closing first of the three: an invitation sent to the wrong address
- * could already be revoked, but a Usuario who had actually signed in could only
- * be stopped by an UPDATE against the production database.
+ * Quitar un acceso, o devolverlo.
  *
  * Access ends; attributions stay. The row is never destroyed, so `createdById`
  * keeps resolving on every record they ever registered, and the consequence says

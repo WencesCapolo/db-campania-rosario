@@ -21,32 +21,12 @@ import BajaDeMatrimonio from "./BajaDeMatrimonio";
 import { EditarMatrimonio } from "./EditarMatrimonioForm";
 
 /**
- * Un Matrimonio, y todo lo que tuvo la casa.
- *
- * La página que le faltaba a la otra mitad de ADR 0010: el roster colapsado
- * muestra una pareja como **una** fila, y esa fila tenía que llevar a algún
- * lado. `/misionero/<id>` no servía — el id es el del Matrimonio, no el de una
- * persona — y linkear a un cónyuge habría vuelto a archivar la casa bajo uno de
- * los dos, que es exactamente lo que esta funcionalidad vino a sacar.
- *
- * Espeja a `/misionero/<id>` y se separa de ella en una sola cosa, que es la
- * cosa: **qué es de los dos y qué es de cada uno.** El Centro y el territorio se
- * muestran una vez, porque la pareja los comparte. El Año de consagración, el
- * Resumen anual y el teléfono van por persona: dos personas se consagran en dos
- * años distintos, y `MatrimonioDTO` dejó de llevar un teléfono de la casa
- * justamente porque cada uno atiende el suyo.
- *
- * El historial se lee por el cónyuge A y se filtra a los períodos de la pareja.
- * `historialDeMisionero` ya incluye lo del Matrimonio — la casa era la de los
- * dos — así que acá sobra la mitad individual, que tiene su propia página. El
- * filtro sólo puede achicar lo que el service ya autorizó, nunca ampliarlo; el
- * lugar propio de esta lectura es un `historialDeMatrimonio` en
- * `AsignacionService`, y está anotado como deuda y no escrito acá porque un
- * router no lleva reglas.
- *
- * Ninguna de las dos lecturas va en un try. Una negativa es del error boundary
- * de (dashboard): renderizarla como «no tuvo ninguna imagen» afirmaría algo
- * sobre una casa que este Actor no puede ver.
+ * Un Matrimonio, y todo lo que tuvo la casa (ADR 0010). Centro y territorio van una
+ * vez; la consagración y el teléfono, por persona. El historial se lee por el
+ * cónyuge A y se filtra a los períodos de la pareja — sólo achica lo que el service
+ * ya autorizó; su lugar propio sería un `historialDeMatrimonio` en
+ * `AsignacionService`. Las lecturas no van en un try: una negativa es del error
+ * boundary de (dashboard).
  */
 
 export const dynamic = "force-dynamic";

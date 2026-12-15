@@ -5,35 +5,19 @@ import { CUENTA_DADA_DE_BAJA, SIN_AUTORIZACION } from "@/lib/errors";
 import type { MotivoDeRefusa } from "@/modules/user/user.service";
 
 /**
- * Where an authenticated person lands when they have no Usuario.
- *
- * This page exists because the alternative was worse: the baseline used to
- * create a Usuario with the lowest rol for anybody Neon Auth would issue a
- * session for, so authentication was enough to be authorized. Now they get told, in
- * Spanish, that provisioning is deliberate and who to ask.
+ * Where an authenticated person lands when they have no Usuario: told, in Spanish,
+ * that provisioning is deliberate and who to ask.
  *
  * Outside the (dashboard) group on purpose — that layout calls getCurrentUser(),
- * and a page about not having an Actor cannot require one. That also means it
- * gets no shell, so it carries its own `<main>` and its own width.
+ * and a page about not having an Actor cannot require one. So the session is read
+ * straight from the provider, and the page carries its own `<main>`.
  *
- * `aviso` rather than `alerta`: nothing is broken, and the second paragraph is
- * the whole point of the screen — an account that does not exist yet is the
- * system working. Red on arrival would say otherwise.
+ * `aviso` rather than `alerta`: an account that does not exist yet is the system
+ * working.
  *
- * ─── Con qué dirección entraste ──────────────────────────────────────────────
- *
- * La pantalla dice la dirección de la sesión, y eso no es un adorno: es lo que
- * vuelve diagnosticables los dos modos de falla que ADR 0011 aceptó a ojos
- * abiertos. Entrar es un enlace al Buzón y una Invitación se empareja por email y
- * nada más, así que una dirección que no es la invitada llega hasta acá con todo
- * en orden y sin nada que leer. Los dos casos son cotidianos: el Gmail equivocado
- * de un teléfono con tres cuentas encima (historia 37), y el punto de más que
- * alguien escribió a mano (historia 38). Ver la dirección propia resuelve los dos
- * sin una llamada por teléfono.
- *
- * La sesión se lee directo del proveedor y no por `getCurrentUser`, que es la
- * misma razón por la que esta página vive afuera del grupo `(dashboard)`: una
- * pantalla sobre no tener Actor no puede pedir uno.
+ * The session's address is shown because it is what makes ADR 0011's two accepted
+ * failures diagnosable: the wrong Gmail on a shared phone, and a typo in the
+ * invited address.
  */
 
 const MENSAJES: Record<MotivoDeRefusa, string> = {

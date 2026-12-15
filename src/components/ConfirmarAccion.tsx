@@ -9,8 +9,7 @@ import type { ActionResult } from "@/lib/action-result";
 /**
  * A consequential action, behind a confirmation that names what it will affect.
  *
- * Story 17 asks for two things and the second is the one usually skipped: the
- * dialog must say *what* is about to change, not just ask "are you sure?". So
+ * The dialog must say *what* is about to change, not just ask "are you sure?". So
  * `sujeto` is required: the Peregrina's Código, the Misionero's name, or — on the
  * account screens, and only there — the email an access belongs to.
  *

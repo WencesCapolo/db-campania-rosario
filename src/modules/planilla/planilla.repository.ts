@@ -16,17 +16,9 @@ export interface CargaDePlanilla {
 }
 
 /**
- * PlanillaRepository
- *
- * No tiene tabla. Es la transacción de una importación, que abarca tres — ADR
- * 0017: o entran todos los Misioneros, las imágenes nuevas y las entregas de la
- * planilla, o no entra ninguno.
- *
- * Cada tabla la sigue escribiendo su propio repositorio, con la transacción que
- * se le pasa. En particular el puntero `misioneroActualId` lo escribe
- * `AsignacionRepository.abrirEn`, el mismo código que usa una entrega a mano.
- *
- * Sin reglas ni permisos: eso ya lo decidió `PlanillaService` antes de llegar acá.
+ * Sin tabla: la transacción de una importación, que abarca tres — todo o nada
+ * (ADR 0017). Cada tabla la escribe su propio repositorio con la transacción
+ * que se le pasa; `misioneroActualId`, `AsignacionRepository.abrirEn`.
  */
 export class PlanillaRepository {
   static async cargar(carga: CargaDePlanilla): Promise<void> {

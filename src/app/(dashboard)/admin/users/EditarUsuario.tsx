@@ -12,12 +12,8 @@ import SelectorDeTerritorio from "@/modules/territorio/SelectorDeTerritorio";
 import type { Role } from "@/modules/user/user.schema";
 
 /**
- * Cambiar el rol de un Usuario — historia 16.
- *
- * A real-world reassignment: a Buzón that should answer to another rol.
- * `UserService.actualizar` handled it and nothing called it, so the only way to express a reassignment through the app was to
- * revoke the access and invite the person again — which changes the row, and with
- * it every attribution pointing at it.
+ * Cambiar el rol de un Usuario, sin revocar e invitar de nuevo — which would
+ * change the row, and with it every attribution pointing at it.
  *
  * The rol list comes from the server, resolved from the Actor's own rank, so the
  * form cannot offer an escalation the service would refuse. That is a courtesy and

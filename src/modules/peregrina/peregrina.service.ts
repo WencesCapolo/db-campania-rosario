@@ -36,13 +36,8 @@ import {
 } from "@/lib/paginacion";
 
 /**
- * PeregrinaService
- *
- * Responsibility: business logic for peregrina entities.
- *
- * Every method takes the Actor first — ADR 0001. A rol that loads records reads
- * and writes only its Diócesis/Localidad (ADR 0018), and `exigirModalidad`
- * bounds which Modalidades it writes (ADR 0016).
+ * A rol that loads records reads and writes only its Diócesis/Localidad
+ * (ADR 0018); `exigirModalidad` bounds which Modalidades it writes (ADR 0016).
  */
 export class PeregrinaService {
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -88,21 +83,14 @@ export class PeregrinaService {
   // ── Reads ──────────────────────────────────────────────────────────────────
 
   /**
-   * The images this Actor may hand to somebody — every picker that ends in an
-   * entrega. A Dirigente Joven sees every image but loads only JOV ones
-   * (ADR 0016), and an option that always ends in a refusal is a worse bug than
-   * the refusal.
+   * The images this Actor may hand to somebody, for every picker that ends in an
+   * entrega: an option that always ends in a refusal is a bug (ADR 0016).
    */
   static async listParaEntregar(actor: CurrentUser): Promise<PeregrinaDTO[]> {
     return PeregrinaService.listFiltradas(actor, delaModalidadPropia(actor));
   }
 
-  /**
-   * The images nobody currently has, among those this Actor may hand over — the
-   * second step of the assignment flow. Read off the denormalised pointer, which
-   * is what it is for: the alternative is an anti-join against Asignación on
-   * every keystroke of a picker.
-   */
+  /** The images nobody currently has, among those this Actor may hand over. */
   static async listDisponibles(actor: CurrentUser): Promise<PeregrinaDTO[]> {
     return PeregrinaService.listFiltradas(actor, {
       ...delaModalidadPropia(actor),
@@ -118,13 +106,7 @@ export class PeregrinaService {
     return PeregrinaService.toDTO(row);
   }
 
-  /**
-   * The listado, filtered — every matching row, for a picker.
-   *
-   * The filters are applied in the database rather than narrowed in memory
-   * afterwards, so the rows behind a count are found by the same predicate that
-   * produced the count. A screen that shows a list asks `listPagina` instead.
-   */
+  /** Every matching row, for a picker. A screen asks `listPagina` instead. */
   static async listFiltradas(
     actor: CurrentUser,
     filtros: FiltrosDeInventario
@@ -136,17 +118,8 @@ export class PeregrinaService {
   }
 
   /**
-   * The listado, filtered and cut into pages — story 23 of the interface issue.
-   *
-   * The total comes from the aggregate and not from `filas.length`: a count of the
-   * rows that happened to be fetched is a count of the page size, which is the
-   * mistake the previous dashboard was built on. Same filters, two
-   * queries — so the total and the rows can never describe different sets.
-   *
-   * The page is clamped against the total rather than trusted, and clamped here
-   * because this is the only layer that knows how many pages exist. Asking for
-   * page nine of three returns page three; returning nothing would read as an
-   * empty Diócesis to whoever followed the stale link.
+   * The total is an aggregate over the same filters, never `filas.length`, and
+   * a page past the end is clamped to the last (ADR 0008).
    */
   static async listPagina(
     actor: CurrentUser,
@@ -165,10 +138,6 @@ export class PeregrinaService {
     return armarPagina(rows.map(PeregrinaService.toDTO), total, actual);
   }
 
-  // The dashboard counts used to live here, derived from two ad-hoc aggregates
-  // with no filters. They are `TableroService.resumen` now — one seam, one set of
-  // filters, and figures that agree with the lists they link to.
-
   // ── Writes ─────────────────────────────────────────────────────────────────
 
   static async create(
@@ -183,10 +152,8 @@ export class PeregrinaService {
 
       exigirModalidad(actor, input.modalidad, operacion);
 
-      // Three ways in. A typed número makes the Código from it — ADR 0013. An
-      // image that already carries a Numeración anterior and no número is
-      // registered by it, and no número is spent: a Código nobody wrote on the
-      // image identifies nothing (ADR 0012). Neither: the next free número.
+      // A typed número makes the Código (ADR 0013); a Numeración anterior alone
+      // spends no número (ADR 0012); neither takes the next free one.
       const codigo =
         input.numero !== undefined
           ? await PeregrinaService.codigoEscrito(
@@ -221,14 +188,8 @@ export class PeregrinaService {
   }
 
   /**
-   * Gives a Código to an image that only had its Numeración anterior — ADR 0012.
-   *
-   * From the image's territory and Modalidad *now*, not when it was registered:
-   * the Código is about to be written on it, so it describes where it is. The
-   * Numeración anterior stays on the record, and from here on the Código is the
-   * image's Identificación.
-   *
-   * Refused on one that already has a Código, which is never regenerated.
+   * Gives a Código to an image that only had its Numeración anterior (ADR 0012),
+   * from its territory and Modalidad *now*. Never regenerates one.
    */
   static async generarCodigo(
     actor: CurrentUser,
@@ -287,13 +248,8 @@ export class PeregrinaService {
   }
 
   /**
-   * The Código a typed número makes, refused if some image already carries it
-   * — the one check ADR 0013 asks for. Not that it follows the previous one:
-   * images were numbered by hand for years, and gaps are real.
-   *
-   * Every image counts, the extraviadas and other territories' included,
-   * because the unique index does and because a Código written on a lost
-   * statue is still written on it.
+   * The Código a typed número makes, refused if any image anywhere already
+   * carries it — the one check ADR 0013 asks for; never that it is consecutive.
    */
   private static async codigoEscrito(
     provincia: { abreviatura: string },
@@ -316,9 +272,8 @@ export class PeregrinaService {
   }
 
   /**
-   * A write that sets a Código, with the unique index's refusal turned into the
-   * same sentence the check above gives. The check and the write are two
-   * statements, and two people can type the same número between them.
+   * The unique index's refusal as the same sentence: two people can type the
+   * same número between the check and the write.
    */
   private static async conCodigoUnico<T>(escribir: () => Promise<T>): Promise<T> {
     try {
@@ -367,10 +322,8 @@ export class PeregrinaService {
         provincia = territorio.provincia;
       }
 
-      // The Código is not recomposed when the territory or the Modalidad change.
-      // It is written on the image; the system follows reality, not the other way
-      // around. Only a número typed in the edit composes a new one, from the
-      // Provincia and Modalidad the image ends up with — ADR 0013.
+      // Only a changed número recomposes the Código, never a change of territory
+      // or Modalidad: it is written on the image (ADR 0013).
       const modalidad = input.modalidad ?? actual.peregrina.modalidad;
       const codigo =
         input.numero === undefined
@@ -419,14 +372,8 @@ export class PeregrinaService {
   }
 
   /**
-   * Borrar: the Peregrina stops existing, with its whole historial — ADR 0014.
-   * Allowed even for an image that was or is in somebody's charge; the Campaña
-   * wants only to be warned, and the warning is the screen's. This does what
-   * was confirmed.
-   *
-   * What it costs is real: every Misionero who had the image loses that period
-   * from their own page, because there is no longer a Código for it to resolve
-   * to. An image that is only lost is not borrada — its Estado is Extraviada.
+   * The Peregrina stops existing, with its whole historial (ADR 0014) — allowed
+   * with history; the warning is the screen's.
    */
   static async borrar(actor: CurrentUser, id: string): Promise<void> {
     return enNombreDe(actor, async () => {

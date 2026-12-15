@@ -12,13 +12,8 @@ import type { CurrentUser } from "@/modules/user/user.types";
 import { ConflictoError } from "@/lib/errors";
 
 /**
- * Baja lógica de un Misionero — historias 12 a 15.
- *
- * Nada se destruye nunca, y estas pruebas son el motivo: borrar un Misionero
- * destruiría el registro de lo que tuvo a cargo, que es justamente la historia que
- * este issue existe para conservar. Así que se prueban las dos mitades — que
- * desaparece de las listas activas y que sigue resolviendo por nombre dentro del
- * historial — porque cada una sola es la mitad equivocada.
+ * Baja lógica de un Misionero: las dos mitades — que desaparece de las listas
+ * activas y que sigue resolviendo por nombre dentro del historial.
  */
 
 let territorio: TerritorioDePrueba;
@@ -45,7 +40,7 @@ beforeEach(async () => {
 });
 
 describe("no se puede dar de baja a alguien que todavía tiene una Peregrina", () => {
-  it("se rechaza y el mensaje nombra el Código pendiente — historias 13 y 14", async () => {
+  it("se rechaza y el mensaje nombra el Código pendiente", async () => {
     await AsignacionService.asignar(responsable, {
       peregrinaId: peregrina.id,
       tenedor: { tipo: "persona", id: ana.id },

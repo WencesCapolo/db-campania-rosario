@@ -25,20 +25,9 @@ import {
 } from "@/lib/errors";
 
 /**
- * TerritorioService
- *
- * Responsibility: the Campaña's territorial reference data.
- *
- * Every method takes the Actor first — ADR 0001.
- *
- * Reads are available to every authenticated Actor, because everyone needs the
- * selection lists to enter a record at all, and every list is the whole country
- * (ADR 0016). Writes are Asesor Nacional and above, so the canonical list cannot
- * drift.
- *
- * Región is deliberately absent from the write surface. The seven pastoral
- * regions are structure, not reference data — there is no method to add,
- * rename or remove one, and that is the point.
+ * Reads are open to every Actor, bounded to their own Diócesis/Localidad for a
+ * rol that loads records (ADR 0018); writes only for a rol that configures.
+ * Región has no write surface: the seven regions are structure.
  */
 export class TerritorioService {
   // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -52,11 +41,7 @@ export class TerritorioService {
     };
   }
 
-  /**
-   * Asesor Nacional and above. Every rol sees the whole country since ADR
-   * 0016; changing the canonical list is configuration, and only these two
-   * configure.
-   */
+  /** Changing the canonical list is configuration (`configura`). */
   private static exigirQueConfigura(actor: CurrentUser, operacion: string): void {
     if (configura(actor.role)) return;
 
@@ -95,13 +80,7 @@ export class TerritorioService {
       .map(mapearDiocesisLocalidad);
   }
 
-  /**
-   * How many live records point at a territory — user story 10 of issue #1.
-   *
-   * Nacional only. It is the count behind an "are you sure" on the territory
-   * admin screens, which nobody else reaches, and a count of records is still
-   * information about records.
-   */
+  /** How many live records point at a territory, for an "are you sure". */
   static async usoDeDiocesisLocalidad(
     actor: CurrentUser,
     id: string
@@ -143,14 +122,7 @@ export class TerritorioService {
     });
   }
 
-  /**
-   * Renames a Provincia. The rename propagates everywhere the name is
-   * displayed, because the name is stored once.
-   *
-   * The abbreviation is not renameable: it is written into Códigos already
-   * printed on images. A Provincia no longer has a Región to rename — that
-   * belongs to each Diócesis/Localidad.
-   */
+  /** Renames a Provincia. The abbreviation is not renameable: it is painted in Códigos. */
   static async renombrarProvincia(
     actor: CurrentUser,
     input: RenombrarProvinciaInput

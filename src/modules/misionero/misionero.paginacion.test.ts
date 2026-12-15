@@ -10,12 +10,7 @@ import { FILAS_POR_PAGINA } from "@/lib/paginacion";
 import type { CurrentUser } from "@/modules/user/user.types";
 import type { TenedorDTO } from "./matrimonio.types";
 
-/**
- * The listado answers in Tenedores now — a person, or the household that
- * replaces two of them (ADR 0010). Everything this file asserts is about the
- * *ordering* and the *count*, which are properties of the union rather than of
- * either kind, so the two accessors below are all the change it needed.
- */
+/** The listado answers in Tenedores (ADR 0010). */
 function idDe(fila: TenedorDTO): string {
   return fila.tipo === "persona" ? fila.persona.id : fila.matrimonio.id;
 }
@@ -27,13 +22,8 @@ function apellidoDe(fila: TenedorDTO): string {
 }
 
 /**
- * La paginación del listado de Misioneros — story 23.
- *
- * The interesting difference from the Peregrina list is the ordering. A Código is
- * unique; apellido and nombre are not, and a parish full of Gómez is the normal
- * case rather than a contrived one. Ordering by a tie plus an `offset` is how a
- * person appears on two pages and their sibling on none — so the tiebreaker is
- * asserted with twenty-five people who share a name exactly.
+ * Apellido and nombre are not unique, so the tiebreaker (ADR 0008) is asserted
+ * with people who share a name exactly.
  */
 
 let territorio: TerritorioDePrueba;
@@ -111,9 +101,7 @@ describe("el total es del conjunto, no de la página", () => {
 
     const pagina = await MisioneroService.listPagina(asesor, { q: "quiroga" }, 1);
 
-    // The count and the rows come from one predicate. `contarTotal` takes only the
-    // territorial filters, so a total taken from it would have said 26 and offered
-    // a second page of nobody.
+    // The count and the rows come from one predicate.
     expect(pagina.total).toBe(1);
     expect(pagina.paginas).toBe(1);
     expect(pagina.filas).toHaveLength(1);

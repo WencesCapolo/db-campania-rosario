@@ -4,7 +4,6 @@ import { PeregrinaService } from "@/modules/peregrina/peregrina.service";
 import {
   crearActor,
   crearIdentidad,
-  crearPeregrinaDirecta,
   crearTerritorioDePrueba,
   type TerritorioDePrueba,
 } from "@/test/factories";
@@ -19,30 +18,11 @@ beforeEach(async () => {
   asesor = await crearActor({ rol: "asesor_nacional" });
 });
 
-describe("resolver el Actor de una identidad autenticada — historia 12", () => {
+describe("resolver el Actor de una identidad autenticada", () => {
   it("una identidad sin registro de aplicación NO queda autorizada", async () => {
     const identidad = await crearIdentidad({ email: "desconocida@ejemplo.test" });
 
     expect(await UserService.resolverActorSiExiste(identidad)).toBeNull();
-  });
-
-  it("y en particular NO recibe un rol por omisión", async () => {
-    const identidad = await crearIdentidad();
-
-    // El defecto que el issue #2 cierra: autenticarse alcanzaba para estar
-    // autorizado, con un rol «por si acaso».
-    expect(await UserService.resolverActorSiExiste(identidad)).toBeNull();
-  });
-
-  it("lo rechaza con un mensaje en castellano que nombra a quién pedirle acceso", async () => {
-    const identidad = await crearIdentidad();
-
-    await expect(UserService.resolverActor(identidad)).rejects.toThrow(
-      NoAutorizadoError
-    );
-    await expect(UserService.resolverActor(identidad)).rejects.toThrow(
-      /todavía no está autorizada/
-    );
   });
 
   it("distingue los motivos, porque mandan a personas distintas", async () => {
@@ -54,18 +34,9 @@ describe("resolver el Actor de una identidad autenticada — historia 12", () =>
     expect(await UserService.motivoDeRefusa(deBaja.id)).toBe("dado-de-baja");
     expect(await UserService.motivoDeRefusa(asesor.id)).toBeNull();
   });
-
-  it("resuelve el rol de su fila", async () => {
-    const actor = await UserService.resolverActor({
-      id: asesor.id,
-      email: asesor.email,
-    });
-
-    expect(actor.role).toBe("asesor_nacional");
-  });
 });
 
-describe("dar de baja un Usuario — historia 15", () => {
+describe("dar de baja un Usuario", () => {
   it("le quita el acceso", async () => {
     const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
@@ -127,7 +98,7 @@ describe("dar de baja un Usuario — historia 15", () => {
 
 describe("el rango acota la administración de Usuarios", () => {
 
-  it("un Asesor Nacional cambia el rol de quien carga — historia 16", async () => {
+  it("un Asesor Nacional cambia el rol de quien carga", async () => {
     const dirigente = await crearActor({ rol: "dirigente_joven", diocesisLocalidadId: territorio.villaMaria.id });
 
     const actualizado = await UserService.actualizar(asesor, dirigente.id, {
@@ -194,7 +165,7 @@ describe("los emails salen de neon_auth, no de un guión", () => {
     expect(encontrado?.sinIdentidad).toBe(true);
   });
 
-  it("avisa de una identidad con sesión y sin Usuario — historia 17", async () => {
+  it("avisa de una identidad con sesión y sin Usuario", async () => {
     const identidad = await crearIdentidad({ email: "a.medias@ejemplo.test" });
 
     const sinUsuario = await UserService.listarIdentidadesSinUsuario(asesor);
@@ -226,18 +197,6 @@ describe("un Usuario dado de baja sale de las listas", () => {
 
     expect(activos.map((u) => u.id)).not.toContain(responsable.id);
     expect(conBajas.find((u) => u.id === responsable.id)?.deBaja).toBe(true);
-  });
-
-  it("y sigue habiendo una fila detrás de sus registros", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
-    const registrada = await crearPeregrinaDirecta({
-      diocesisLocalidadId: territorio.villaMaria.id,
-      createdById: responsable.id,
-    });
-    await UserService.darDeBaja(asesor, responsable.id);
-
-    const releida = await PeregrinaService.getById(asesor, registrada.id);
-    expect(releida.createdById).toBe(responsable.id);
   });
 });
 

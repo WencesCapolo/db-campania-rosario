@@ -19,9 +19,7 @@ import { peregrina } from "@/modules/peregrina/peregrina.schema";
 import { IDENTIFICACION } from "@/modules/peregrina/peregrina.repository";
 import { misionero } from "@/modules/misionero/misionero.schema";
 import { matrimonio } from "@/modules/misionero/matrimonio.schema";
-// Un predicado del roster, importado y no reescrito: dos copias a mano de
-// «esta persona no es cónyuge de nadie» es cómo una lista ofrece una fila que la
-// otra no muestra.
+// Importado y no reescrito: dos copias de «no es cónyuge de nadie» divergen.
 import { sinMatrimonioActivo } from "@/modules/misionero/misionero.repository";
 import { diocesisLocalidad } from "@/modules/territorio/territorio.schema";
 import type { FiltrosTerritoriales } from "@/modules/territorio/territorio.types";
@@ -33,13 +31,8 @@ import {
 } from "@/lib/tenedor";
 
 /**
- * An Asignación is never useful on its own: a row of three foreign keys answers
- * nobody's question. Every read resolves the Código and the Tenedor's name.
- *
- * `tenedor` is one field and not two half-filled ones, which is the whole shape
- * of ADR 0010 at this layer: the period belongs to a Misionero *or* to a
- * Matrimonio, and a caller that has to check which one is null before it can
- * render a name is a caller that will eventually forget.
+ * Every read resolves the Identificación and the Tenedor's name. `tenedor` is one
+ * field, not two half-filled columns, so no caller has to check which is null (ADR 0010).
  */
 export interface AsignacionCompleta {
   asignacion: AsignacionRow;
@@ -47,15 +40,7 @@ export interface AsignacionCompleta {
   tenedor: TenedorResueltoDTO;
 }
 
-/**
- * Una imagen abierta, vista desde el **Tenedor** que la tiene.
- *
- * Mucho menos que `AsignacionCompleta` a propósito: es lo que necesita una celda
- * de una tabla — el Código y a dónde linkea.
- *
- * `tenedor` y no `misioneroId`: la fila del listado que hace la pregunta puede
- * ser una pareja, y su id es de otra tabla (ADR 0010).
- */
+/** Una imagen abierta, vista desde el Tenedor que la tiene: lo que necesita una celda del listado. */
 export interface TenenciaDeTenedor {
   tenedor: Tenedor;
   peregrinaId: string;
@@ -63,14 +48,7 @@ export interface TenenciaDeTenedor {
   diocesisLocalidadId: string;
 }
 
-/**
- * Una imagen que hace demasiado que no cambia de manos — la tarjeta de la
- * story 8.
- *
- * Lleva el Tenedor entero y no un nombre y un apellido sueltos, porque las manos
- * en las que está pueden ser dos: la tarjeta dice a quién llamar, y «Ana
- * Álvarez» cuando la tienen Ana y Juan es media respuesta.
- */
+/** Una imagen que hace demasiado que no cambia de manos. El Tenedor entero, porque pueden ser dos. */
 export interface PeregrinaEstancada {
   peregrinaId: string;
   identificacion: string;
@@ -79,22 +57,11 @@ export interface PeregrinaEstancada {
   tenedor: TenedorResueltoDTO;
 }
 
-/**
- * The two spouses, joined through the Matrimonio rather than through the
- * Asignación — the couple is the holder, and the people are the couple's.
- *
- * `misionero` itself stays for the individual leg, so a single query resolves
- * either kind of period without a union: three left joins where two of them are
- * always null.
- */
+/** The two spouses, joined through the Matrimonio, so one query resolves either kind of period. */
 const esposoA = alias(misionero, "esposo_a");
 const esposoB = alias(misionero, "esposo_b");
 
-/**
- * La Diócesis/Localidad de una pareja, que es la del cónyuge A — la tabla no
- * tiene columna propia (ADR 0010). Aliaseada porque `diocesis_localidad` ya entra
- * en las mismas consultas por el lado de la Peregrina.
- */
+/** La Diócesis/Localidad de una pareja es la del cónyuge A (ADR 0010). */
 const diocesisDelMatrimonio = alias(diocesisLocalidad, "diocesis_matrimonio");
 
 function completa() {
@@ -118,31 +85,16 @@ function completa() {
       esposoBBajaAt: esposoB.bajaAt,
     })
     .from(asignacion)
-    // Peregrina is inner and deliberately not filtered on `baja_at`: a Peregrina
-    // given de baja keeps its chain of custody. Soft delete hides rows from
-    // *active lists*, not from history.
     .innerJoin(peregrina, eq(peregrina.id, asignacion.peregrinaId))
-    /*
-     * The holder joins are **left**, and that is the change ADR 0010 costs.
-     *
-     * `misionero` used to be inner, which was correct while `misionero_id` was
-     * `not null` and is now the exact failure the ADR names: an inner join on
-     * one leg of a polymorphic pointer drops every row that took the other leg,
-     * with no error and no warning. A couple's images would simply stop
-     * appearing in the historial.
-     *
-     * Neither leg is filtered on `baja_at` either — a Misionero who left the
-     * Campaña, and a Matrimonio that ended, both still resolve by name inside
-     * the periods they held (user story 15, and CONTEXT.md on Matrimonio: the
-     * historial says what was true *then*).
-     */
+    // Left joins: an inner join on one leg of the polymorphic pointer silently
+    // drops the other leg's rows (ADR 0010). No `baja_at` filter: history keeps
+    // resolving to the names of those who held it.
     .leftJoin(misionero, eq(misionero.id, asignacion.misioneroId))
     .leftJoin(matrimonio, eq(matrimonio.id, asignacion.matrimonioId))
     .leftJoin(esposoA, eq(esposoA.id, matrimonio.misioneroAId))
     .leftJoin(esposoB, eq(esposoB.id, matrimonio.misioneroBId));
 }
 
-/** One row of `completa()`, inferred rather than restated. */
 type FilaCompleta = Awaited<ReturnType<typeof completa>>[number];
 
 /** A couple as the two pickers' selects bring it back: one row, both spouses. */
@@ -165,14 +117,7 @@ function parejaResuelta(m: {
   );
 }
 
-/**
- * The shape of a row that joined both legs — whichever query produced it.
- *
- * Structural rather than tied to `completa()`, because the estancadas card
- * resolves the same Tenedor from its own narrower select, and two hand-written
- * copies of "which of these two is filled" is precisely the drift ADR 0010 warns
- * about.
- */
+/** A row that joined both legs, whichever query produced it. */
 interface ColumnasDeTenedor {
   misioneroId: string | null;
   misioneroNombre: string | null;
@@ -191,13 +136,8 @@ interface ColumnasDeTenedor {
 }
 
 /**
- * The two nullable columns, back to one answer.
- *
- * It throws rather than returning null when neither leg resolved, and that is
- * the point of it being here: `asignacion_un_solo_tenedor` guarantees exactly
- * one, so reaching the throw means a join was dropped or a constraint was
- * removed. ADR 0010 says the failure mode of the polymorphic pointer is
- * silence; this is where the silence becomes a noise.
+ * Throws when neither leg resolved: `asignacion_un_solo_tenedor` guarantees one,
+ * so reaching it means a join was dropped — silence made loud (ADR 0010).
  */
 function tenedorDeColumnasResueltas(
   fila: ColumnasDeTenedor,
@@ -257,14 +197,7 @@ async function leerUna(
   return fila ? aCompleta(fila) : undefined;
 }
 
-/**
- * The Tenedor's two columns, from the one value the services pass around.
- *
- * This function and `punteroDeTenedor` below are the **only** places a `Tenedor`
- * becomes a pair of columns — the same containment `misioneroActualId` already
- * had (CLAUDE.md §7). Anywhere else, a mistake here is two writers disagreeing
- * about which leg an image took.
- */
+/** With `punteroDeTenedor`, the only places a `Tenedor` becomes a pair of columns. */
 function columnasDeTenedor(t: Tenedor): {
   misioneroId: string | null;
   matrimonioId: string | null;
@@ -285,15 +218,7 @@ function punteroDeTenedor(t: Tenedor | null): {
     : { misioneroActualId: null, matrimonioActualId: t.id };
 }
 
-/**
- * What opening a period needs: the row, minus the two holder columns, plus the
- * one value they are derived from.
- *
- * The columns are deliberately unreachable from the outside. A caller that could
- * pass `misioneroId` directly could pass both, or neither, and find out from a
- * check-constraint violation — which ADR 0004 already rejected as a sentence
- * nobody can act on.
- */
+/** The holder columns are unreachable here, so no caller can pass both or neither. */
 export type AperturaDeAsignacion = Omit<
   NewAsignacionRow,
   "misioneroId" | "matrimonioId"
@@ -313,16 +238,9 @@ function tenedorDeColumnas(fila: {
 const abierta = isNull(asignacion.cerradaAt);
 
 /**
- * "This person had it" — as an individual, or as half of the Matrimonio that
- * had it. Only valid inside `completa()`, which is where `matrimonio` is joined.
- *
- * No filter on `matrimonio.baja_at`, deliberately, and it is the opposite choice
- * from the one `misionerosPorTenencia` makes two functions up. That one asks
- * "whose hands are free *now*", so a marriage that ended stops speaking for
- * them. This one is history and it is also the baja guard: a period the couple
- * opened is a period this person was part of, whatever happened to the marriage
- * afterwards, and an open one means the image may still be in their house. A
- * guard that can be wrong in the permissive direction is not a guard.
+ * "This person had it", alone or as half of a Matrimonio. Only valid inside
+ * `completa()`. No `matrimonio.baja_at` filter: it is history and the baja guard,
+ * and a guard that can be wrong in the permissive direction is not a guard.
  */
 function tenidaPor(misioneroId: string) {
   return or(
@@ -332,19 +250,9 @@ function tenidaPor(misioneroId: string) {
   );
 }
 
-/**
- * True when the database refused a second open Asignación for the same Peregrina.
- *
- * The partial unique index is the storage-layer half of the invariant, and this
- * is how the service recognises it and reports a conflict rather than an
- * unexpected failure. Kept here because the repository is the only layer that
- * should know a constraint's name.
- */
+/** True when the partial unique index refused a second open Asignación for one Peregrina. */
 export function esSegundaAsignacionAbierta(error: unknown): boolean {
-  // Drizzle wraps a driver error in one of its own, so the Postgres detail — the
-  // `23505` and the constraint name — is a link or two down the `cause` chain and
-  // not in the top-level message. Both drivers put it there; walking the chain is
-  // what makes this work the same in the suite and in production.
+  // Drizzle wraps the driver error: the `23505` and constraint name are down the `cause` chain.
   for (let actual: unknown = error; actual instanceof Error; actual = actual.cause) {
     const codigo = (actual as { code?: unknown }).code;
     const restriccion = (actual as { constraint?: unknown }).constraint;
@@ -360,36 +268,11 @@ export function esSegundaAsignacionAbierta(error: unknown): boolean {
 const CLAVE_ASIGNACION_ABIERTA = "asignacion_peregrina_abierta_key";
 
 /**
- * Los **Tenedores** de un territorio, partidos por si tienen algo a cargo.
- *
- * Dos patas y no una, porque la pregunta es sobre las filas del listado y esas
- * filas son Tenedores: individuos que no están en un Matrimonio activo, más
- * Matrimonios (ADR 0010). Una pareja cuenta **una vez** — CONTEXT.md pide que
- * cada cifra linkee a los registros que hay detrás, y una casa contada dos veces
- * es una lista más corta que su propio número.
- *
- * Un solo predicado leído en los dos sentidos — `notExists` y `exists` sobre la
- * misma subconsulta — porque son las dos opciones de un mismo select y una
- * segunda consulta escrita a mano sería un segundo lugar donde discrepar.
- *
- * Filtrado por el territorio de la **persona** —el del cónyuge A para la pareja,
- * que no tiene columna propia— y no por el de la imagen, que es lo que la
- * pregunta quiere decir: la Diócesis de alguien está en su propia fila, y una
- * Peregrina que se movió mientras estaba en una casa sigue estando en esa casa.
- * Quien la tiene no está libre, y contarlo como libre es la mentira cómoda.
- *
- * **Acá el filtro por baja sí corresponde**, y es la asimetría deliberada frente
- * a `tenidaPor`: esto contesta «¿quién tiene las manos libres *ahora*?», así que
- * un Matrimonio terminado no habla por nadie y quien se fue de la Campaña no es
- * ni capacidad libre ni alguien a quien pedirle una imagen. `tenidaPor` contesta
- * otra cosa —es historia, y es la guarda de la baja— y por eso no filtra: una
- * guarda que puede equivocarse para el lado permisivo no es una guarda.
- *
- * Se resuelve con dos consultas y no con un `union all`: las dos patas proyectan
- * formas distintas —una persona tiene un nombre, una pareja tiene dos— y acá no
- * hay ninguna cifra colgando del mismo predicado, que es lo que obliga a la unión
- * en el roster (ADR 0008). Nadie pagina esta lista; es el conjunto de pertenencia
- * de un filtro.
+ * Los Tenedores de un territorio, partidos por si tienen algo a cargo; una pareja
+ * cuenta una vez (ADR 0010). Un solo predicado leído en los dos sentidos, filtrado
+ * por el territorio de la persona y no de la imagen: una imagen movida de Diócesis
+ * sigue en la casa de quien la tiene. Filtra bajas, a diferencia de `tenidaPor`:
+ * pregunta quién tiene las manos libres *ahora*.
  */
 async function tenedoresPorTenencia(
   filtros: FiltrosTerritoriales,
@@ -414,9 +297,6 @@ async function tenedoresPorTenencia(
       : undefined,
     filtros.region ? eq(diocesisLocalidad.region, filtros.region) : undefined,
     isNull(misionero.bajaAt),
-    // La misma cláusula que la pata individual del roster, importada y no
-    // reescrita: si esta lista incluyera a un cónyuge, el filtro de tenencia
-    // ofrecería una fila que el listado no muestra.
     sinMatrimonioActivo(misionero.id),
     segunTenencia(abiertaDeLaPersona),
   ].filter((f) => f !== undefined);
@@ -461,8 +341,6 @@ async function tenedoresPorTenencia(
         bBajaAt: esposoB.bajaAt,
       })
       .from(matrimonio)
-      // Inner en las dos: las columnas de los cónyuges son `not null` con clave
-      // foránea, así que un Matrimonio sin dos Misioneros es irrepresentable.
       .innerJoin(esposoA, eq(esposoA.id, matrimonio.misioneroAId))
       .innerJoin(esposoB, eq(esposoB.id, matrimonio.misioneroBId))
       .innerJoin(
@@ -477,8 +355,7 @@ async function tenedoresPorTenencia(
     ...parejas.map(parejaResuelta),
   ];
 
-  // `apellido, nombre, id`, el mismo orden del roster y por la misma razón: la
-  // clave de una pareja es la del cónyuge A, que es quien la archiva.
+  // El mismo orden del roster.
   return filas.sort((a, b) => {
     const ka = claveDeOrden(a);
     const kb = claveDeOrden(b);
@@ -500,15 +377,7 @@ function claveDeOrden(t: TenedorResueltoDTO): {
   return { apellido: p.apellido, nombre: p.nombre, id: t.id };
 }
 
-/**
- * AsignacionRepository
- *
- * Responsibility: raw database access for the `asignacion` table, plus the
- * denormalised `peregrina.misionero_actual_id` pointer that is derived from it —
- * the pointer is never written anywhere else, so the two cannot drift.
- *
- * No business logic. No permission checks.
- */
+/** The `asignacion` table and the Peregrina's denormalised pointer, which is written nowhere else. */
 export class AsignacionRepository {
   // ── Reads ──────────────────────────────────────────────────────────────────
 
@@ -518,13 +387,7 @@ export class AsignacionRepository {
     return leerUna(completa().where(eq(asignacion.id, id)).limit(1));
   }
 
-  /**
-   * A Tenedor with its names, before a mutation writes it.
-   *
-   * One method for both kinds, because every caller wants the same two things
-   * — does it exist, and what is it called — and a caller that has to branch on
-   * `tipo` to ask them is a caller that will branch differently somewhere else.
-   */
+  /** A Tenedor with its names, before a mutation writes it. */
   static async findTenedor(
     t: Tenedor
   ): Promise<TenedorResueltoDTO | undefined> {
@@ -556,9 +419,7 @@ export class AsignacionRepository {
         bBajaAt: esposoB.bajaAt,
       })
       .from(matrimonio)
-      // Inner, and here that is right rather than dangerous: both spouse columns
-      // are `not null` with foreign keys, so a Matrimonio without two Misioneros
-      // is unrepresentable and there is no second leg to forget.
+      // Inner is safe: both spouse columns are `not null` foreign keys.
       .innerJoin(esposoA, eq(esposoA.id, matrimonio.misioneroAId))
       .innerJoin(esposoB, eq(esposoB.id, matrimonio.misioneroBId))
       .where(eq(matrimonio.id, t.id))
@@ -577,13 +438,7 @@ export class AsignacionRepository {
     );
   }
 
-  /**
-   * The whole chain of custody, oldest first — user stories 4, 5 and 6.
-   *
-   * Chronological rather than newest-first: the question this answers is "where
-   * has this image been", and a chain reads forwards. An Extraviada Peregrina's
-   * last holder is the open row, which sorts last and stays open on purpose.
-   */
+  /** The whole chain of custody, oldest first. */
   static async findHistorialDePeregrina(
     peregrinaId: string
   ): Promise<AsignacionCompleta[]> {
@@ -594,13 +449,7 @@ export class AsignacionRepository {
     );
   }
 
-  /**
-   * Every Peregrina this Misionero has ever had, most recent first — story 7.
-   *
-   * Both legs: what their Matrimonio held, they held. Somebody looking at a
-   * person's page after a marriage ended would otherwise see a gap exactly where
-   * the household's images were, and the gap is the years they were married.
-   */
+  /** Every Peregrina this Misionero has ever had, most recent first — including what their Matrimonio held. */
   static async findHistorialDeMisionero(
     misioneroId: string
   ): Promise<AsignacionCompleta[]> {
@@ -612,17 +461,8 @@ export class AsignacionRepository {
   }
 
   /**
-   * Every image this Misionero still has, wherever it is filed — the guard
-   * behind stories 13 and 14.
-   *
-   * A Peregrina can be moved to another Diócesis while a Misionero still
-   * physically holds it, so the image's territory does not enter into it. A
-   * guard that can be wrong in the permissive direction is not a guard.
-   *
-   * **Both legs, and this one is the bug the PRD opens with.** The guard keyed on
-   * `misionero_id` alone, so the spouse the image was not filed under could be
-   * given de baja with it sitting in their house. There is no "their" spouse any
-   * more — the couple holds it — and `tenidaPor` says so.
+   * Every image this Misionero still has, alone or through a Matrimonio — the baja
+   * guard. The image's territory does not enter: it may have moved while held.
    */
   static async findAbiertasDeMisionero(
     misioneroId: string
@@ -634,14 +474,7 @@ export class AsignacionRepository {
     );
   }
 
-  /**
-   * Every image this Matrimonio still has open, wherever it is filed — the
-   * guard that refuses to end a marriage while one is outstanding.
-   *
-   * `matrimonio.bajaAt` mirrors `misionero.bajaAt` exactly (ADR 0010), so it
-   * needs the same guard: the image can have moved Diócesis while it sat in the
-   * couple's house.
-   */
+  /** Every image this Matrimonio still has open, wherever it is filed — the baja guard (ADR 0010). */
   static async findAbiertasDeMatrimonio(
     matrimonioId: string
   ): Promise<AsignacionCompleta[]> {
@@ -653,25 +486,8 @@ export class AsignacionRepository {
   }
 
   /**
-   * Las imágenes abiertas de una página entera de **Tenedores**, en una consulta
-   * — la columna «¿Tiene imagen?» del listado.
-   *
-   * La pregunta se hace con las filas del listado, que son Tenedores: la de una
-   * pareja lleva un id de `matrimonio`, y pasada a una API por Misionero no
-   * coincidía con nada. La celda decía «Ninguna» con la imagen en la casa, sin
-   * error y sin fila de menos — el silencio que ADR 0010 nombra.
-   *
-   * **La imagen de una pareja se le atribuye a la pareja y a nadie más.** Es un
-   * Tenedor y cuenta una vez: atribuírsela además a cada cónyuge sería contar dos
-   * veces la misma casa, y los cónyuges de un Matrimonio activo no son filas del
-   * listado de todos modos.
-   *
-   * El territorio de la *imagen* no entra: una Peregrina movida a otra Diócesis
-   * mientras alguien la tiene en la casa sigue estando en esa casa, así que
-   * cuenta como tenida — filtrarla mostraría «Ninguna» a quien tiene una.
-   *
-   * `asignacion_misionero_idx` cubre la pata individual, `asignacion_matrimonio_idx`
-   * la del Matrimonio, y el `join` con peregrina es por clave primaria.
+   * Las imágenes abiertas de una página de Tenedores, en una consulta. La de una
+   * pareja es de la pareja y de nadie más; el territorio de la imagen no entra.
    */
   static async findAbiertasDeTenedores(
     tenedores: Tenedor[]
@@ -683,8 +499,7 @@ export class AsignacionRepository {
       .filter((t) => t.tipo === "matrimonio")
       .map((t) => t.id);
 
-    // Sin Tenedores no hay pregunta, y `inArray` con una lista vacía es SQL
-    // inválido.
+    // `inArray` con una lista vacía es SQL inválido.
     if (personaIds.length === 0 && matrimonioIds.length === 0) return [];
 
     const pedidos = [
@@ -726,57 +541,14 @@ export class AsignacionRepository {
     });
   }
 
-  /**
-   * Peregrinas that have never been in anybody's charge — user story 19.
-   *
-   * A left join with no matching Asignación, rather than a count of zero, so an
-   * image that was held once and returned is *not* here: "never assigned" and
-   * "not assigned right now" are different questions and the second one is
-   * `misionero_actual_id is null`.
-   */
-  static async findPeregrinasNuncaAsignadas(): Promise<
-    { id: string; identificacion: string }[]
-  > {
-    return conexion()
-      .select({ id: peregrina.id, identificacion: IDENTIFICACION })
-      .from(peregrina)
-      .leftJoin(asignacion, eq(asignacion.peregrinaId, peregrina.id))
-      .where(isNull(asignacion.id))
-      .orderBy(asc(IDENTIFICACION));
-  }
-
-  /**
-   * Tenedores with no image in their charge — story 5, the other half of
-   * matching idle capacity to people.
-   *
-   * Renamed from `findMisionerosSinPeregrina`, and the rename is the fix: it
-   * answers with the rows of the listado, which are Tenedores, and a couple is
-   * one of them. The old name kept compiling while a household fell on the wrong
-   * side of the filter.
-   *
-   * Filtered by the **holder's** territory and not by the image's: the question
-   * is "who in this Diócesis has their hands free", and a person's Diócesis is
-   * on their own row — a couple's is spouse A's. The `not exists` deliberately
-   * ignores the image's territory, so somebody holding a Peregrina that has since
-   * been moved elsewhere is *not* offered as free — the same reason
-   * `findAbiertasDeMisionero` ignores it.
-   */
+  /** Tenedores with no image in their charge, by the holder's territory. */
   static async findTenedoresSinPeregrina(
     filtros: FiltrosTerritoriales = {}
   ): Promise<TenedorResueltoDTO[]> {
     return tenedoresPorTenencia(filtros, "sin");
   }
 
-  /**
-   * Tenedores with at least one image in their charge — the other half of the
-   * listado's tenencia filter.
-   *
-   * The same query with `exists` instead of `notExists`, deliberately: "who has
-   * their hands free" and "who is holding something" have to be two readings of
-   * one predicate, or the two options of one select would disagree about somebody
-   * whose Peregrina has moved Diócesis. It ignores the image's territory for the
-   * same reason its twin does — an image in somebody's house is in that house.
-   */
+  /** Tenedores with at least one image in their charge: the same predicate, read the other way. */
   static async findTenedoresConPeregrina(
     filtros: FiltrosTerritoriales = {}
   ): Promise<TenedorResueltoDTO[]> {
@@ -784,17 +556,8 @@ export class AsignacionRepository {
   }
 
   /**
-   * Images that have been in the same hands for longer than the Campaña wants —
-   * story 8.
-   *
-   * "Has not changed hands" is read as "the open period started more than N days
-   * ago", which is the only reading the data supports without guessing: an image
-   * nobody has ever taken out is a different card (never asignada, story 19), and
-   * one that came back and is sitting on a shelf is idle rather than stalled.
-   *
-   * The threshold is a parameter and not a constant here, because what counts as
-   * stalled is a judgement the Campaña has not made yet — see the open question
-   * in the production plan.
+   * Images whose open period started more than `dias` days ago. The threshold is
+   * a parameter because the Campaña has not chosen one (docs/PRODUCTION-PLAN.md).
    */
   static async findPeregrinasEstancadas(
     dias: number,
@@ -825,9 +588,7 @@ export class AsignacionRepository {
       })
       .from(asignacion)
       .innerJoin(peregrina, eq(peregrina.id, asignacion.peregrinaId))
-      // Left, for the reason `completa()` is left: the misionero leg was inner
-      // here too, so a couple's stalled image was invisible on the card that
-      // exists to find stalled images.
+      // Left, for the reason `completa()` is left.
       .leftJoin(misionero, eq(misionero.id, asignacion.misioneroId))
       .leftJoin(matrimonio, eq(matrimonio.id, asignacion.matrimonioId))
       .leftJoin(esposoA, eq(esposoA.id, matrimonio.misioneroAId))
@@ -860,10 +621,7 @@ export class AsignacionRepository {
   }
 
   // ── Writes ─────────────────────────────────────────────────────────────────
-  //
-  // The three write paths each hold the Asignación table and the denormalised
-  // pointer in step, in one transaction, because "this image changed hands" is
-  // one fact about the world and half of it is worse than none of it.
+  // Each write moves the Asignación and the pointer together, in one transaction.
 
   /** Opens a period for a Peregrina nobody currently has. */
   static async abrir(data: AperturaDeAsignacion): Promise<AsignacionCompleta> {
@@ -873,11 +631,7 @@ export class AsignacionRepository {
     return AsignacionRepository.exigirRecienEscrita(id);
   }
 
-  /**
-   * The same write as `abrir`, inside a transaction somebody else opened — a
-   * planilla that creates the Misionero, the image and the period together
-   * (ADR 0017). The pointer is still written here and nowhere else.
-   */
+  /** `abrir` inside a transaction somebody else opened — a planilla (ADR 0017). */
   static async abrirEn(
     tx: Transaccion,
     data: AperturaDeAsignacion
@@ -899,12 +653,8 @@ export class AsignacionRepository {
   }
 
   /**
-   * Closes the open period and leaves the Peregrina with nobody — user story 3.
-   *
-   * `undefined` means there was nothing open to close: either it never was, or
-   * somebody else registered the return first. The `cerrada_at is null` predicate
-   * is the concurrency control, the same trick `InvitacionRepository.marcarAceptada`
-   * uses — no lock, and the loser finds out instead of overwriting.
+   * Closes the open period. `undefined` means nothing was open: the
+   * `cerrada_at is null` predicate is the concurrency control, so the loser finds out.
    */
   static async cerrar(
     peregrinaId: string,
@@ -934,14 +684,7 @@ export class AsignacionRepository {
     return id ? AsignacionRepository.exigirRecienEscrita(id) : undefined;
   }
 
-  /**
-   * Hands the image on: closes one period and opens the next, atomically —
-   * user stories 1 and 2.
-   *
-   * Returns both rows, because the caller has something to say about each: the
-   * period that ended and the period that began. `undefined` again means somebody
-   * else moved first.
-   */
+  /** Closes one period and opens the next, atomically. `undefined` means somebody else moved first. */
   static async cerrarYAbrir(
     peregrinaId: string,
     cierre: { cerradaAt: Date; cerradaPorId: string; notaCierre: string | null },
@@ -977,20 +720,7 @@ export class AsignacionRepository {
     });
   }
 
-  /**
-   * Corrects a record — user story 17.
-   *
-   * `corregidaAt` and `corregidaPorId` are set here rather than by the caller, so
-   * that no correction can be applied without leaving a mark. The pointer is
-   * refreshed too: correcting which Tenedor held an open period changes who has
-   * the image right now.
-   *
-   * The correction of the holder is a `Tenedor` and not a `misioneroId`, so
-   * fixing "it was the couple, not just her" is one edit and not two columns the
-   * caller has to null out in the right order — the check constraint refuses
-   * anything else anyway, and a constraint violation is not a sentence anybody
-   * can act on.
-   */
+  /** Corrects a record. The correction mark is set here, so none is applied without one. */
   static async corregir(
     id: string,
     data: {

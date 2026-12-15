@@ -17,14 +17,6 @@ import type {
 } from "./territorio.types";
 import { aResultado } from "@/lib/errors";
 
-/**
- * TerritorioRouter — Next.js server actions.
- *
- * Resolves the Actor, parses input with Zod so nothing invalid reaches a
- * service, delegates, revalidates, and maps thrown domain errors onto a result
- * in one place. No business logic.
- */
-
 // ── Reads ─────────────────────────────────────────────────────────────────────
 
 export async function getProvinciasAction(): Promise<ProvinciaDTO[]> {

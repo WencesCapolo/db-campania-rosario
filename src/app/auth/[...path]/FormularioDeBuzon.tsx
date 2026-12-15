@@ -15,7 +15,7 @@ import { useValidacionAlSalir } from "@/lib/validacion-al-salir";
  * `defaultValues: { email: "" }` adentro y de la dirección lee nada más que a dónde
  * volver, así que un Enlace de invitación que llega con el Buzón escrito llegaría a
  * un campo vacío — que es exactamente el tipeo que el enlace existe para ahorrar
- * (historia 27). Todo lo demás de esas pantallas lo sigue dibujando el paquete.
+ * Todo lo demás de esas pantallas lo sigue dibujando el paquete.
  *
  * No hay contraseña porque no hay contraseñas: `email_and_password` está apagado
  * arriba, en Neon Auth, y no sólo escondido acá. Apagarlo sólo en la pantalla
@@ -29,7 +29,7 @@ import { useValidacionAlSalir } from "@/lib/validacion-al-salir";
  * Invitación por email y nada más. De ahí que este formulario no distinga a quien
  * fue invitado de quien no: los dos reciben el mismo «Listo», porque contestar
  * distinto convertiría la pantalla en un directorio de qué direcciones tienen algo
- * esperándolas (historia 44). Quien no tenga Invitación entra a una identidad sin
+ * esperándolas. Quien no tenga Invitación entra a una identidad sin
  * Usuario, que por ADR 0002 no lee ni una Peregrina.
  *
  * El estado tiene las tres caras que pide el proyecto para cualquier superficie

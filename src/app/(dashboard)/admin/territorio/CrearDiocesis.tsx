@@ -24,7 +24,7 @@ import { REGIONES } from "@/modules/territorio/territorio.schema";
  *
  * "Guardar y agregar otra" because these get typed in a batch, and focus returns
  * to the name field afterwards so the next one can be typed without reaching for
- * the mouse — story 13, the same reason the Peregrina form has it.
+ * the mouse.
  *
  * The confirmation names what was created rather than saying "listo", so
  * somebody entering fifteen of them can see the fourteenth landed.
@@ -49,8 +49,6 @@ export default function CrearDiocesis({
   const [error, setError] = useState<string | null>(null);
   const [ultima, setUltima] = useState<string | null>(null);
 
-  // Story 15, on the field that carries this form: told as it is left rather than
-  // after the save, from the schema the router parses.
   const validacion = useValidacionAlSalir(crearDiocesisLocalidadSchema);
 
   function guardar(seguirCargando: boolean) {

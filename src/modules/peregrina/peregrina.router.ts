@@ -14,15 +14,8 @@ import { aResultado } from "@/lib/errors";
 import { paginaSchema, type Pagina } from "@/lib/paginacion";
 
 /**
- * PeregrinaRouter — Next.js server actions
- *
- * Responsibility: resolve the Actor, parse input with Zod so nothing invalid
- * reaches a service, delegate, revalidate the cache, and map thrown domain
- * errors onto a result. No business logic lives here.
- *
- * Reads let the error through to the page's error boundary rather than swallowing
- * it into an empty list: a silently blank table is a bug, and an authorization
- * refusal that renders as "no hay Peregrinas" is a lie.
+ * Reads let the error through to the page's error boundary: a refusal rendered
+ * as "no hay Peregrinas" is a lie.
  */
 
 export async function getPeregrinasParaEntregarAction(): Promise<PeregrinaDTO[]> {
@@ -35,21 +28,7 @@ export async function getPeregrinaByIdAction(id: string): Promise<PeregrinaDTO> 
   return PeregrinaService.getById(actor, id);
 }
 
-/**
- * The listado's read, one page at a time — story 23. Every filter, in the
- * database.
- *
- * `inactiva` is reachable on purpose. It is excluded from *entry* and from the
- * filter control — see `ESTADOS_SELECCIONABLES` — but a record already carrying
- * it must stay readable, and a read that refused the value would make those
- * records unreachable rather than merely unwritable.
- *
- * The page is parsed here like everything else that arrives from outside: the
- * lenient reading of `?pagina=` happens in `paginaDesdeParams`, so what gets to
- * this boundary is either a positive integer or absent. A page past the end is
- * not a validation failure — the service clamps it, because only it knows how
- * many pages the filters leave.
- */
+/** One page of the listado. A page past the end is clamped by the service. */
 export async function getPeregrinasPaginadasAction(
   filtros: unknown,
   pagina: unknown
@@ -60,14 +39,7 @@ export async function getPeregrinasPaginadasAction(
   return PeregrinaService.listPagina(actor, parsedFiltros, parsedPagina);
 }
 
-/**
- * Las imágenes que nadie tiene ahora mismo.
- *
- * Es el segundo paso del flujo de Asignación, y también el picker del alta de
- * Misioneros: cuando alguien carga a una persona que ya se llevó una imagen, la
- * lista que necesita es la de las libres. Una que está en otra casa no se entrega
- * desde acá — eso es `entregar`, y hay una pantalla que lo explica.
- */
+/** Las imágenes que nadie tiene ahora mismo; una que está en otra casa es `entregar`. */
 export async function getPeregrinasDisponiblesAction(): Promise<PeregrinaDTO[]> {
   const actor = await getCurrentUser();
   return PeregrinaService.listDisponibles(actor);
@@ -123,10 +95,7 @@ export async function updatePeregrinaAction(
   return result;
 }
 
-/**
- * Borra a Peregrina and its whole historial — ADR 0014. The warning is the
- * dialog's; by the time this runs it was confirmed.
- */
+/** Borra a Peregrina and its whole historial (ADR 0014); the dialog warned. */
 export async function borrarPeregrinaAction(
   id: string
 ): Promise<ActionResult<null>> {

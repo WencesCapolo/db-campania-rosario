@@ -19,22 +19,10 @@ import {
 } from "./peregrina.types";
 
 /**
- * Los campos de una Peregrina, para las tres pantallas que dan de alta una: el
- * alta del listado, `/peregrina/new` y la imagen que se lleva un Misionero recién
- * cargado. Eran tres copias de Tipo y Modalidad, y la tercera se había quedado
- * sin la imagen vieja — que es exactamente lo que pasa con las copias.
- *
- * El territorio no está acá: cada pantalla lo resuelve a su manera, y en el alta
- * del Misionero es el de la persona.
- *
- * Dos rotulaciones (ADR 0012). La `nueva` pide un **número** opcional — ADR
- * 0013: si la imagen ya tiene uno escrito se tipea, y si no, el sistema le da el
- * siguiente libre. El Código lo arma el servidor con la Provincia y la Modalidad,
- * así que nadie tipea las letras. La `vieja` pide la Numeración anterior tal como
- * se lee. Las dos piden la Fecha de consagración, opcional.
- *
- * Todo se valida al salir contra `createPeregrinaSchema`, el mismo que parsea el
- * router (ADR 0008).
+ * Los campos de una Peregrina, para toda pantalla que da de alta una; el
+ * territorio lo resuelve cada pantalla. La `nueva` pide un número opcional
+ * (ADR 0013) y la `vieja`, la Numeración anterior (ADR 0012). Se valida al
+ * salir contra `createPeregrinaSchema` (ADR 0008).
  */
 
 export type Rotulacion = "nueva" | "vieja";
@@ -56,12 +44,9 @@ const INICIALES: DatosDePeregrina = {
   modalidad: "JOV",
 };
 
-// Desde el enum a través de la tabla de etiquetas, nunca a mano: son dieciséis
-// Modalidades, y una segunda copia de la lista es un segundo lugar donde falta una.
 const MODALIDADES_ELEGIBLES = MODALIDADES.map((m) => ({
   valor: m,
-  // El código de tres letras va al lado del nombre porque es la parte que termina
-  // en el Código, y quien compara una imagen con la pantalla lee el código.
+  // El código de tres letras al lado: es lo que se lee pintado en la imagen.
   etiqueta: `${MODALIDAD_LABELS[m]} (${m})`,
 }));
 
@@ -79,11 +64,7 @@ export interface CamposDePeregrina {
   datos: DatosDePeregrina;
   cambiar: (cambios: Partial<DatosDePeregrina>) => void;
   validacion: ValidacionAlSalir<CreatePeregrinaInput>;
-  /**
-   * Los datos listos para el router, o null después de marcar lo que falta.
-   * Comprueba lo mismo que el salir de cada campo, para que nadie pueda guardar
-   * sin haber pasado por ellos.
-   */
+  /** Los datos listos para el router, o null después de marcar lo que falta. */
   paraAlta: (rotulacion: Rotulacion) => DatosParaAlta | null;
   /**
    * Lo que cambia de una imagen del lote a la siguiente: el número, la

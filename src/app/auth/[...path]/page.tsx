@@ -21,7 +21,7 @@ import FormularioDeBuzon from "./FormularioDeBuzon";
  * Lo que queda son dos caminos al mismo lugar. El enlace al correo, que es el que
  * vale siempre y es el que hace la prueba de pertenencia. Y Google, porque el Buzón
  * de una Localidad suele ser un Gmail parroquial y ahí un toque es mejor que una
- * vuelta por el correo (historia 36).
+ * vuelta por el correo.
  *
  * ─── Qué dibuja el paquete y qué dibujamos nosotros ──────────────────────────
  *

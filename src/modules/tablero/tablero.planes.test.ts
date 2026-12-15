@@ -16,22 +16,9 @@ import {
 } from "@/test/factories";
 
 /**
- * Los planes de las consultas del tablero, con volumen.
- *
- * El PRD pide esto explícitamente y por una razón concreta: estas consultas
- * corren en **cada carga** del tablero, y una regresión que las convierta en un
- * recorrido de tabla completa no rompe ningún test — sólo hace la pantalla más
- * lenta a medida que la Campaña crece, que es exactamente cuando nadie está
- * mirando. Un índice que existe pero que el planner no elige no sirve de nada, y
- * la única forma de saberlo es preguntarle al planner.
- *
- * Cómo se prueba el SQL de verdad y no una copia: se intercepta el cliente para
- * capturar el texto y los parámetros que el repositorio realmente emite, y se
- * explica *eso*. Una consulta escrita a mano en este archivo probaría que la
- * consulta escrita a mano usa el índice.
- *
- * Este archivo es la excepción declarada a «un solo seam»: lo que está bajo
- * prueba es un plan de ejecución, y un servicio no tiene plan.
+ * Los planes de las consultas del tablero, con volumen (ADR 0007): un índice que
+ * el planner no elige no sirve, y sólo el planner lo sabe. Se explica el SQL que
+ * el repositorio realmente emite, no una copia escrita a mano.
  */
 
 /*
@@ -73,10 +60,8 @@ const ESTADOS: PeregrinaEstado[] = [
 const MODALIDADES: Modalidad[] = ["JOV", "FAM", "MAT", "MIS", "SAL"];
 
 /**
- * Una Diócesis elegida en el filtro — la pregunta que estos índices existen para
- * responder sin leer el país entero. Antes de ADR 0016 era el alcance de un rol
- * territorial y emitía el mismo predicado; ahora es un filtro que cualquiera
- * elige, y el plan que se mide es el mismo.
+ * Una Diócesis en el filtro — la pregunta que estos índices existen para responder
+ * sin leer el país entero. El alcance de un rol que carga (ADR 0018) emite el mismo predicado.
  */
 let unaDiocesis: { diocesisLocalidadId: string };
 
@@ -325,11 +310,8 @@ describe("los planes del tablero, con volumen", () => {
     );
     const [union, ...hidrataciones] = gente;
 
-    // La unión: las dos patas entran por el índice del territorio y **ordenan**,
-    // que es el mismo resultado que antes del Matrimonio. Se escribieron dos
-    // índices compuestos para que saliera ya ordenado y el planner no eligió
-    // ninguno, así que se borraron; la unión no los resucitó — no hay índice que
-    // pueda dar el orden de dos tablas a la vez.
+    // La unión: las dos patas entran por el índice del territorio y **ordenan** —
+    // no hay índice que pueda dar el orden de dos tablas a la vez.
     expect.soft(union).toContain("misionero_diocesis_localidad_idx");
     expect.soft(union).toContain("Sort Key: misionero.apellido");
     expect.soft(union).not.toContain("Seq Scan on misionero");
@@ -358,18 +340,12 @@ describe("los planes del tablero, con volumen", () => {
     // por cada mano que pasó. Estas preguntas son sobre los períodos abiertos,
     // que son una minoría, y por eso el índice es parcial.
     expect.soft(estancadas).toContain("asignacion_abiertas_por_fecha_idx");
-    // La pata de personas de «manos libres» entra por el **mismo** índice, que
-    // es lo interesante: al ser parcial sobre `cerrada_at is null`, sirve como
-    // conjunto de las filas abiertas y no sólo como orden por fecha. Por eso el
-    // índice equivalente por Misionero se escribió y se borró — no agregaba nada.
+    // La pata de personas de «manos libres» entra por el **mismo** índice: al ser
+    // parcial sobre `cerrada_at is null`, sirve como conjunto de las filas abiertas.
     expect.soft(personasLibres).toContain("asignacion_abiertas_por_fecha_idx");
     expect.soft(personasLibres).toContain("matrimonio_misionero_a_idx");
 
-    // Y la de parejas **no** entra por ahí: entra por `asignacion_matrimonio_idx`,
-    // que es el índice que el Matrimonio trajo. Vale la pena decirlo en voz alta
-    // porque es exactamente la forma que se descartó del lado del Misionero — un
-    // índice sobre la columna del Tenedor. Del lado del Misionero el planner no
-    // lo eligió nunca y se borró; de este lado lo elige, y esta línea es la
+    // La de parejas entra por `asignacion_matrimonio_idx`; esta línea es la
     // medición que lo justifica (ADR 0007).
     expect.soft(parejasLibres).toContain("asignacion_matrimonio_idx");
 
@@ -378,13 +354,8 @@ describe("los planes del tablero, con volumen", () => {
       expect.soft(plan).not.toContain("Seq Scan on asignacion");
     }
 
-    // Lo que **no** se exige, y es un resultado medido y no una omisión: el plan
-    // de estancadas recorre `misionero` tres veces —el Tenedor individual y los
-    // dos cónyuges— porque los tres joins son `left` desde ADR 0010 y el planner
-    // los resuelve con hash sobre la tabla entera. A cuatro mil personas contra
-    // mil filas abiertas ésa es su elección, y sigue siéndolo con un índice
-    // disponible: `misionero_pkey` existe y no lo usa. No se agrega nada. Si
-    // alguna vez deja de servir, la evidencia que lo diga es este plan.
+    // No se exige: el plan de estancadas recorre `misionero` con hash por sus tres
+    // joins `left` (ADR 0010), y el planner lo prefiere aun con `misionero_pkey`.
   });
 
   it("el desglose nacional recorre la tabla, y está bien que lo haga", async () => {
@@ -399,12 +370,9 @@ describe("los planes del tablero, con volumen", () => {
   });
 
   it("las imágenes libres del país también la recorren, y también está bien", async () => {
-    // El picker de imágenes libres se medía acotado a una Diócesis y ahí no
-    // recorría la tabla. Desde ADR 0016 cada rol lee el país, y lo que trae es
-    // un tercio de las imágenes: leerlas todas es el plan correcto, igual que el
-    // desglose de arriba, y no se le exige un índice. Lo que sí se exige es que
-    // «libre» sean las dos columnas en null (ADR 0010), o una imagen de un
-    // Matrimonio aparecería para entregarse dos veces.
+    // Para quien lee el país son un tercio de las imágenes: leerlas todas es el
+    // plan correcto. Lo que sí se exige es que «libre» sean las dos columnas en
+    // null (ADR 0010), o una imagen de un Matrimonio se ofrecería dos veces.
     const plan = await explicar(() =>
       PeregrinaRepository.findFiltradas({ tenencia: "libre" })
     );
@@ -416,17 +384,7 @@ describe("los planes del tablero, con volumen", () => {
 
 /**
  * Corre la consulta del repositorio, captura **todo** el SQL que emitió y
- * devuelve un plan por consulta.
- *
- * El cliente se intercepta en lugar de reescribir la consulta a mano, que es la
- * única manera de que este archivo hable de producción: un `EXPLAIN` sobre SQL
- * copiado prueba que la copia usa el índice.
- *
- * Plural desde el Matrimonio. Una lectura de repositorio dejó de ser una
- * consulta: `findFiltrados` resuelve primero *qué* Tenedores y en qué orden —
- * la unión — y después hidrata esas filas por clave primaria, en dos tablas.
- * Quedarse con la última, que es lo que este ayudante hacía, medía la
- * hidratación y llamaba a eso «el plan del listado».
+ * devuelve un plan por consulta: una lectura como `findFiltrados` emite varias.
  */
 async function planes(consulta: () => Promise<unknown>): Promise<string[]> {
   const cliente = db.$client as {

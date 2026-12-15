@@ -9,29 +9,13 @@ import type { CurrentUser } from "@/modules/user/user.types";
 import type { Modalidad } from "@/modules/peregrina/peregrina.schema";
 
 /**
- * Datos de prueba, para poder mirar las pantallas.
+ * Datos de prueba, para poder mirar las pantallas. Todo cuelga de una Provincia
+ * inventada — «Prueba», `TST` — para no mover las secuencias de Código de las
+ * Provincias verdaderas: un número no se reutiliza nunca, porque va pintado en
+ * una imagen física.
  *
- * Nada de esto es real y nada de esto toca lo real. Todo cuelga de una Provincia
- * inventada — «Prueba», abreviatura `TST` — con tres Diócesis en tres Regiones
- * distintas, así que:
- *
- *  - Los Códigos que se generan son `TST JOV 00001` y compañía. Las secuencias de
- *    las 24 Provincias verdaderas no se mueven, y eso es lo importante: un
- *    número de Código se consume para siempre — `nextCodigoNum` cuenta también
- *    las bajas, a propósito, porque un Código va escrito en una imagen física y
- *    reutilizar un número acabaría en dos estatuas con el mismo. Sembrar sobre
- *    Santa Fe habría dejado a la primera imagen real de Rosario empezando en
- *    0004.
- *  - Se borra entero con `pnpm db:seed:prueba:borrar`.
- *
- * Va por los **servicios** y no por inserts a mano. Es más lento y es el punto:
- * los Códigos los compone `PeregrinaService`, las Asignaciones respetan la
- * invariante de un período abierto por Peregrina, y las tenencias quedan
- * derivadas en la misma transacción que las abre. Datos sembrados por fuera de
- * las reglas mienten sobre las pantallas que se querían mirar.
- *
- * Corre como `ACTOR_DE_SISTEMA` (ADR 0001), que es lo que hace visible que un
- * seed es trabajo sin un Usuario detrás.
+ * Va por los servicios y no por inserts a mano, para que los datos respeten las
+ * mismas reglas que las pantallas. Corre como `ACTOR_DE_SISTEMA` (ADR 0001).
  *
  *   pnpm db:seed:prueba          # sembrar
  *   pnpm db:seed:prueba:borrar   # borrar todo lo sembrado
@@ -236,14 +220,9 @@ export async function seedPrueba(actor: CurrentUser): Promise<void> {
   }
 
   /*
-   * Y las altas repartidas en seis meses, para que «Altas por mes» sea una serie
-   * y no una sola barra.
-   *
-   * Esto sí es SQL directo, y es la única cosa acá que no pasa por un servicio:
-   * `created_at` es un campo de auditoría y no hay — ni debería haber — una
-   * manera de moverlo desde la aplicación. Es aceptable en un seed de prueba
-   * porque la alternativa es una serie de un mes que no muestra nada, y no es
-   * aceptable en ningún otro lugar.
+   * Las altas repartidas en seis meses, para que «Altas por mes» sea una serie.
+   * SQL directo, lo único que no pasa por un servicio: `created_at` es de
+   * auditoría y la aplicación no lo mueve. Aceptable sólo en un seed de prueba.
    */
   await db.execute(sql`
     update peregrina
@@ -258,15 +237,8 @@ export async function seedPrueba(actor: CurrentUser): Promise<void> {
 }
 
 /**
- * Borra lo sembrado, y sólo lo sembrado.
- *
- * El único borrado físico del repositorio, y merece la excepción por lo que
- * *no* es: no hay historia que preservar acá, porque nada de esto pasó. La
- * regla de baja lógica existe para que una Asignación siga resolviendo a un
- * Código y a un nombre reales — y estos no lo son.
- *
- * Va por Provincia, así que no puede alcanzar un registro verdadero ni por
- * error: si la Provincia «Prueba» no está, no borra nada.
+ * Borra lo sembrado, y sólo lo sembrado: va por la Provincia «Prueba», así que
+ * no puede alcanzar un registro verdadero. Si no está, no borra nada.
  */
 export async function borrarPrueba(): Promise<void> {
   const [prov] = (

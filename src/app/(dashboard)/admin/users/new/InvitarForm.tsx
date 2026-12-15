@@ -14,19 +14,13 @@ import SelectorDeTerritorio from "@/modules/territorio/SelectorDeTerritorio";
 import type { Role } from "@/modules/user/user.schema";
 
 /**
- * Invitar a alguien — user stories 7 through 11.
+ * Invitar a alguien.
  *
  * The rol list is the one the Actor may actually hand out, resolved on the
  * server, so the form cannot offer an escalation the service would refuse. The
  * rol that loads records is asked for its Diócesis/Localidad (ADR 0018); the
  * other two cover the country and are not. Dirigente Joven is not offered: the
  * jóvenes share the account of their Diócesis/Localidad (ADR 0022).
- *
- * On the primitives, and one thing that was wrong is fixed rather than restyled:
- * the failure and the confirmation were both `text-neutral-900` paragraphs, so
- * "ese email ya tiene acceso" and "listo, ya puede entrar" were the same
- * sentence in the same colour in the same place. Only the ARIA role told them
- * apart, which helped precisely the users who were not looking at it.
  */
 export default function InvitarForm({
   rolesDisponibles,

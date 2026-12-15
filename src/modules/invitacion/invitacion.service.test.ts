@@ -12,27 +12,23 @@ import { NoAutorizadoError } from "@/lib/errors";
 import type { Identidad } from "./invitacion.types";
 
 /**
- * Aprovisionamiento por invitación — historias 7 a 14.
- *
- * Nadie se registra solo. Un Usuario existe porque alguien de rango superior lo
- * invitó, y la invitación es el registro que lo prueba. Desde ADR 0016 ningún
- * rol lleva territorio: los dos que cargan registros son un Buzón por función,
- * y los invita un admin o un Asesor Nacional.
+ * Aprovisionamiento por invitación. Nadie se registra solo: un Usuario existe
+ * porque alguien de rango superior lo invitó.
  */
 
 let territorio: TerritorioDePrueba;
 let admin: CurrentUser;
 let asesor: CurrentUser;
-let dirigente: CurrentUser;
+let responsable: CurrentUser;
 
 beforeEach(async () => {
   territorio = await crearTerritorioDePrueba();
   admin = await crearActor({ rol: "admin" });
   asesor = await crearActor({ rol: "asesor_nacional" });
-  dirigente = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
+  responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 });
 
-describe("quién puede invitar a quién — historias 7 a 11", () => {
+describe("quién puede invitar a quién", () => {
   it("un Asesor Nacional invita a un Responsable Diocesano", async () => {
     const r = await InvitacionService.invitar(asesor, {
       email: "responsables@ejemplo.test",
@@ -45,21 +41,20 @@ describe("quién puede invitar a quién — historias 7 a 11", () => {
     expect(r.invitadaPorId).toBe(asesor.id);
   });
 
-  it("nadie invita a un Dirigente Joven: los jóvenes usan la cuenta de su diócesis (ADR 0022)", async () => {
-    for (const actor of [admin, asesor]) {
-      await expect(
-        InvitacionService.invitar(actor, {
-          email: "dirigentes@ejemplo.test",
-          rol: "dirigente_joven",
-          diocesisLocalidadId: territorio.villaMaria.id,
-        })
-      ).rejects.toThrow(NoAutorizadoError);
-    }
+  // El Asesor Nacional lo cubre capacidades.test.ts; acá sólo el admin.
+  it("tampoco un admin invita a un Dirigente Joven (ADR 0022)", async () => {
+    await expect(
+      InvitacionService.invitar(admin, {
+        email: "dirigentes@ejemplo.test",
+        rol: "dirigente_joven",
+        diocesisLocalidadId: territorio.villaMaria.id,
+      })
+    ).rejects.toThrow(NoAutorizadoError);
 
-    expect(await InvitacionService.listarPendientes(asesor)).toEqual([]);
+    expect(await InvitacionService.listarPendientes(admin)).toEqual([]);
   });
 
-  it("un admin puede invitar a otro admin — decidido con el usuario el 2026-07-25", async () => {
+  it("un admin puede invitar a otro admin", async () => {
     const invitacion = await InvitacionService.invitar(admin, {
       email: "otro.admin@ejemplo.test",
       rol: "admin",
@@ -92,22 +87,6 @@ describe("aceptar una invitación", () => {
     const actor = await entrar(identidad);
 
     expect(actor?.role).toBe("responsable_diocesano");
-  });
-
-  it("el id del Usuario es el de la identidad, así que la sesión lo encuentra", async () => {
-    await InvitacionService.invitar(asesor, {
-      email: "coincide@ejemplo.test",
-      rol: "responsable_diocesano",
-      diocesisLocalidadId: territorio.villaMaria.id,
-    });
-
-    const identidad = await crearIdentidad({ email: "coincide@ejemplo.test" });
-    await entrar(identidad);
-
-    // Lo que el flujo anterior no lograba: creaba la fila con un randomUUID que
-    // ninguna sesión iba a igualar nunca.
-    const resuelto = await UserService.resolverActorSiExiste(identidad);
-    expect(resuelto?.id).toBe(identidad.id);
   });
 
   it("ignora mayúsculas y espacios en el email", async () => {
@@ -143,7 +122,7 @@ describe("aceptar una invitación", () => {
     expect(await entrar(identidad)).toBeNull();
   });
 
-  it("una invitación revocada no se puede aceptar — historia 14", async () => {
+  it("una invitación revocada no se puede aceptar", async () => {
     const invitacion = await InvitacionService.invitar(asesor, {
       email: "un.error@ejemplo.test",
       rol: "responsable_diocesano",
@@ -172,7 +151,7 @@ describe("aceptar una invitación", () => {
   });
 });
 
-describe("invitaciones pendientes — historias 13 y 14", () => {
+describe("invitaciones pendientes", () => {
   it("un Asesor Nacional ve las pendientes", async () => {
     await InvitacionService.invitar(asesor, {
       email: "uno@ejemplo.test",
@@ -213,7 +192,7 @@ describe("invitaciones pendientes — historias 13 y 14", () => {
     });
 
     await expect(
-      InvitacionService.revocar(dirigente, invitacion.id)
+      InvitacionService.revocar(responsable, invitacion.id)
     ).rejects.toThrow(NoAutorizadoError);
   });
 
@@ -250,7 +229,7 @@ describe("invitaciones pendientes — historias 13 y 14", () => {
   it("no se invita a quien ya tiene usuario", async () => {
     await expect(
       InvitacionService.invitar(asesor, {
-        email: dirigente.email,
+        email: responsable.email,
         rol: "responsable_diocesano",
         diocesisLocalidadId: territorio.villaMaria.id,
       })

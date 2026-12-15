@@ -14,18 +14,12 @@ import type {
   MisioneroConTerritorio,
   OpcionesDeLectura,
 } from "./misionero.repository";
-// ↑ Types only, and deliberately so. `misionero.repository` imports *this* file
-//   for a value — the roster's marriage leg hydrates through it — so a value
-//   import back would close a runtime cycle. A type import is erased.
+// ↑ Types only: `misionero.repository` imports this file for a value, so a value
+//   import back would close a runtime cycle.
 
 /**
- * A Matrimonio always travels with both spouses resolved, and each spouse with
- * their own territory.
- *
- * Spouse B's Diócesis is joined rather than copied from spouse A's, even though
- * the two are guaranteed equal by `MatrimonioService.create`. A read that
- * assumes the invariant would render the wrong Región the day the invariant
- * breaks, and would do it silently; a read that joins says what is stored.
+ * Both spouses resolved, each with their own territory: B's is joined rather
+ * than assumed equal to A's, so a read says what is stored.
  */
 export interface MatrimonioConEsposos {
   matrimonio: MatrimonioRow;
@@ -41,11 +35,6 @@ export interface NuevoMatrimonio {
 }
 
 // ── Aliases ───────────────────────────────────────────────────────────────────
-//
-// `misionero` appears twice in every read here, so both occurrences need a name
-// of their own. Spouse A is not a rank: it is the pair the form asked for first,
-// and it carries the couple's sort key and the couple's territory, because this
-// table deliberately has neither.
 
 const esposoA = alias(misionero, "esposo_a");
 const esposoB = alias(misionero, "esposo_b");
@@ -106,20 +95,10 @@ function vigentes(opts: OpcionesDeLectura, ...extras: (SQL | undefined)[]) {
   );
 }
 
-/**
- * MatrimonioRepository
- *
- * Responsibility: raw database access for the `matrimonio` table.
- * No business logic. No permission checks. Excludes couples given de baja by
- * default.
- */
 export class MatrimonioRepository {
   // ── Reads ──────────────────────────────────────────────────────────────────
 
-  /**
-   * Pass `incluirBajas` to reach one given de baja — a Matrimonio that has
-   * ended is still a row a write may have just touched.
-   */
+  /** Pass `incluirBajas` to reach one given de baja. */
   static async findById(
     id: string,
     opts: OpcionesDeLectura = {}
@@ -131,21 +110,9 @@ export class MatrimonioRepository {
   }
 
   /**
-   * The **active** Matrimonio this person is half of, or null.
-   *
-   * This is the read behind "a married Misionero never holds an image alone" —
-   * ADR 0010. `AsignacionService.asignar` calls it before an individual
-   * assignment, which is a downstream service reading an upstream repository:
-   * the cross-entity guard shape ADR 0004 already permits, and the reason this
-   * signature is the one thing here that other modules may depend on.
-   *
-   * Either spouse matches. Keying on `misionero_a_id` alone is the bug the
-   * feature was written to kill: the spouse the image was not filed under was
-   * invisible to every guard.
-   *
-   * Couples given de baja never match. A marriage that has ended hands the two
-   * spouses back their individual lives, and that is exactly what "active" means
-   * here — no code has to do it on purpose.
+   * The **active** Matrimonio this person is half of, or null — behind "a
+   * married Misionero never holds an image alone" (ADR 0010). Either spouse
+   * matches; couples given de baja never do.
    */
   static async deMisionero(
     misioneroId: string
@@ -166,11 +133,7 @@ export class MatrimonioRepository {
     return row?.matrimonio ?? null;
   }
 
-  /**
-   * Hydration for the roster's marriage leg — the ids come from a union that has
-   * already applied the filters, and the order comes from there too, so this
-   * read neither filters nor sorts on its own account.
-   */
+  /** Hydration for the roster's marriage leg: neither filters nor sorts. */
   static async findByIds(
     ids: string[],
     opts: OpcionesDeLectura = {}
@@ -184,20 +147,7 @@ export class MatrimonioRepository {
 
   // ── Writes ─────────────────────────────────────────────────────────────────
 
-  /**
-   * Two Misioneros and one Matrimonio, or none of them.
-   *
-   * The transaction is here rather than in the service for the reason
-   * `AsignacionRepository.entregar`'s is: a transaction is a property of the
-   * three statements, and the service has no business holding a database handle
-   * to keep them together. What it buys is the invariant the whole feature rests
-   * on — half a marriage is not a thing, and a crash between the second insert
-   * and the third would leave two individuals nobody meant to enter, each of
-   * them selectable on their own in every picker.
-   *
-   * `conexion().transaction` works in production: `src/db/index.ts` is the
-   * `neon-serverless` driver, not `neon-http`, which throws (ADR 0004).
-   */
+  /** Two Misioneros and one Matrimonio, or none; runs inside the caller's `enNombreDe`. */
   static async crear(datos: NuevoMatrimonio): Promise<string> {
     return conexion().transaction(async (tx) => {
       const [a] = await tx
@@ -222,12 +172,7 @@ export class MatrimonioRepository {
     });
   }
 
-  /**
-   * What the couple shares, and each spouse's own name and año, in one
-   * transaction — for the same reason `crear` is one. An edit that renamed one
-   * spouse and failed on the other would leave the listado reading a household
-   * that never existed.
-   */
+  /** What the couple shares and each spouse's own data, all or nothing; runs inside the caller's `enNombreDe`. */
   static async actualizar(
     id: string,
     datos: {
@@ -256,15 +201,7 @@ export class MatrimonioRepository {
     });
   }
 
-  /**
-   * Baja lógica — the marriage ended, a separation or a death.
-   *
-   * There is no `delete`, for the reason there is none on `misionero`: every
-   * Asignación the couple held has to keep resolving to the couple, because what
-   * the historial says about a period is what was true then.
-   *
-   * `undefined` means it was already de baja.
-   */
+  /** Baja lógica; history keeps resolving to the couple. `undefined`: already de baja. */
   static async darDeBaja(id: string): Promise<MatrimonioRow | undefined> {
     const [row] = await conexion()
       .update(matrimonio)

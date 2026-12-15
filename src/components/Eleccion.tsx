@@ -4,18 +4,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { normalizar } from "@/lib/busqueda-en-pantalla";
 
 /**
- * Elección — un desplegable propio, con su etiqueta (ADR 0015).
- *
- * Antes era un `<select>` nativo, a propósito: en el teléfono abre el selector
- * del sistema. Cerrado, en cambio, era el único control de la pantalla que no
- * parecía de la app. Ahora es un botón con `role="combobox"` que abre una lista
- * debajo, según el patrón «select-only combobox» del APG. El foco no sale nunca
- * del botón, y la opción en la que se está la nombra `aria-activedescendant`.
- *
- * Cerrado tiene el mismo borde y la misma altura que un `Campo`, para que el
- * formulario sea parejo. Abierta, la lista es liviana: borde suave, sombra y
- * filas de 48 px, el mínimo. La opción elegida va en azul con ✓, y no en un
- * relleno entero; la que se recorre con el teclado se pinta de `lienzo`.
+ * Elección — un desplegable propio, con su etiqueta (ADR 0015). Un botón con
+ * `role="combobox"` según el patrón «select-only combobox» del APG: el foco no
+ * sale nunca del botón, y la opción en la que se está la nombra
+ * `aria-activedescendant`.
  *
  * Lo que el navegador daba gratis ahora es nuestro, y está acá: ↑ ↓ Inicio Fin,
  * Enter y Espacio, Escape, Tab, y escribir letras para saltar a la opción que

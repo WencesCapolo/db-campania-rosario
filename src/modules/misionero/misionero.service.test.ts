@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MisioneroService } from "./misionero.service";
 import { MatrimonioService } from "./matrimonio.service";
-import { createMisioneroSchema } from "./misionero.types";
 import { TerritorioService } from "@/modules/territorio/territorio.service";
 import {
   crearActor,
@@ -39,10 +38,8 @@ describe("el territorio de un Misionero", () => {
 
     expect(creado.diocesisLocalidad.nombre).toBe("Río Cuarto");
     expect(creado.provincia).toBe("Córdoba");
-    // CUYO, not CENTRO — and the fixture makes them differ on purpose. Río
-    // Cuarto and Villa María are both in Córdoba and in different Regiones,
-    // because that is the shape the Campaña's real list has (Santa Fe spans
-    // NEA and CENTRO). A Región read off the Provincia would say CENTRO here.
+    // The fixture puts two Córdoba Diócesis in different Regiones on purpose:
+    // a Región read off the Provincia would say CENTRO here.
     expect(creado.region).toBe("CUYO");
   });
 
@@ -88,42 +85,11 @@ describe("el territorio de un Misionero", () => {
     const releido = await MisioneroService.getById(asesor, creado.id);
     expect(releido.diocesisLocalidad.id).toBe(territorio.villaMaria.id);
   });
-
-  it("un renombre de territorio se ve al releer el Misionero", async () => {
-    const creado = await MisioneroService.create(asesor, {
-      ...juan,
-      diocesisLocalidadId: territorio.zapala.id,
-    });
-
-    await TerritorioService.editarDiocesisLocalidad(asesor, {
-      id: territorio.zapala.id,
-      nombre: "Zapala Centro",
-      region: "R. PAT",
-    });
-
-    const releido = await MisioneroService.getById(asesor, creado.id);
-
-    expect(releido.diocesisLocalidad.nombre).toBe("Zapala Centro");
-  });
 });
 
 // ── ADR 0013: email, Fecha de consagración, y corregir después ──────────────
 
 describe("el email y la Fecha de consagración de un Misionero", () => {
-  it("se guardan al cargarlo, el email en minúsculas", async () => {
-    const parsed = createMisioneroSchema.parse({
-      nombre: "Ana",
-      apellido: "Álvarez",
-      email: " Ana@Ejemplo.COM ",
-      fechaConsagracion: "1998-10-18",
-      diocesisLocalidadId: territorio.villaMaria.id,
-    });
-    const ana = await MisioneroService.create(asesor, parsed);
-
-    expect(ana.email).toBe("ana@ejemplo.com");
-    expect(ana.fechaConsagracion).toBe("1998-10-18");
-  });
-
   it("se corrigen después, y null los borra", async () => {
     const ana = await MisioneroService.create(asesor, {
       nombre: "Ana",

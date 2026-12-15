@@ -6,11 +6,8 @@ import { and, asc, eq, inArray, isNull, isNotNull, sql } from "drizzle-orm";
 import type { User, NewUser } from "./user.schema";
 
 /**
- * A Usuario as the management screen needs it: the application row and the
- * identity Neon Auth holds for it.
- *
- * `identidad` is null when the application row has no matching identity — an
- * orphan, which ADR 0002 says the screen must surface rather than hide.
+ * The application row and its Neon Auth identity. `identidad` is null for an
+ * orphan, which the screen must surface rather than hide (ADR 0002).
  */
 export interface UsuarioConIdentidad {
   usuario: User;
@@ -33,13 +30,6 @@ function conIdentidad() {
     .leftJoin(diocesisLocalidad, eq(diocesisLocalidad.id, users.diocesisLocalidadId));
 }
 
-/**
- * UserRepository
- *
- * Responsibility: raw database access for the `users` table, plus the read-only
- * join onto Neon Auth's synced identities. No business logic, no permission
- * checks. Excludes rows given de baja unless asked otherwise.
- */
 export class UserRepository {
   static async findById(id: string): Promise<User | undefined> {
     const [row] = await conexion()
@@ -57,12 +47,8 @@ export class UserRepository {
   }
 
   /**
-   * Which of these normalised emails already have an application row, found
-   * through the identity table.
-   *
-   * There is no email column on `users` — the email lives in `neon_auth`, which
-   * Neon owns (ADR 0002), and duplicating it here would give us two answers to
-   * the same question. Used to refuse inviting somebody who already has access.
+   * Which of these normalised emails already have an application row. The email
+   * lives only in `neon_auth` (ADR 0002), so this goes through the identity table.
    */
   static async findEmailsConUsuario(emails: string[]): Promise<string[]> {
     if (emails.length === 0) return [];
@@ -99,13 +85,8 @@ export class UserRepository {
   }
 
   /**
-   * Identities Neon Auth knows about that have no application row — user story
-   * 17. A half-finished provisioning, or somebody who signed in and was refused.
-   *
-   * There used to be an `is null deleted_at` here, guarding against identities
-   * Neon had marked deleted. Better Auth has no such column: deleting an
-   * identity removes the row, so a deleted one cannot appear in this result and
-   * needs no filtering out.
+   * Identities with no application row. Better Auth deletes an identity's row
+   * outright, so there is no deleted flag to filter on.
    */
   static async findIdentidadesSinUsuario(): Promise<
     { id: string; email: string | null; name: string | null; createdAt: Date | null }[]
@@ -123,17 +104,13 @@ export class UserRepository {
       .orderBy(asc(identidades.createdAt));
   }
 
-  /**
-   * Upsert — called when an invitation is accepted at first sign-in.
-   * If the row already exists we leave it exactly as it is, rol included.
-   */
+  /** Called when an invitation is accepted; an existing row is left as it is, rol included. */
   static async upsert(data: NewUser): Promise<User> {
     const [row] = await conexion()
       .insert(users)
       .values(data)
       .onConflictDoNothing({ target: users.id })
       .returning();
-    // If onConflictDoNothing fired, row is undefined — fetch the existing one
     return row ?? UserRepository.getById(data.id);
   }
 
@@ -149,11 +126,7 @@ export class UserRepository {
     return row;
   }
 
-  /**
-   * Soft delete. There is no hard delete: every Peregrina and Misionero carries
-   * `createdById` as a foreign key, and an Asignación history that stops
-   * resolving to a name is worse than a row nobody uses.
-   */
+  /** Soft delete only: `createdById` across the inventory must keep resolving. */
   static async darDeBaja(id: string): Promise<User | undefined> {
     const [row] = await conexion()
       .update(users)

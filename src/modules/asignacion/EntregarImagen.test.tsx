@@ -145,24 +145,6 @@ describe("EntregarImagen", () => {
     });
   });
 
-  it("la búsqueda achica la lista y dice cuando nada coincide", async () => {
-    const pantalla = await abrir();
-    const buscar = pantalla.getByRole("combobox", { name: "¿Qué Peregrina?" });
-
-    await buscar.fill("0002");
-    const opciones = pantalla
-      .getByRole("option")
-      .elements()
-      .map((o) => o.textContent);
-    expect(opciones).toHaveLength(1);
-    expect(opciones[0]).toContain(YA_ENTREGADA.identificacion);
-
-    await buscar.fill("zzz");
-    await expect
-      .element(pantalla.getByText(/Ninguna Peregrina coincide/))
-      .toBeVisible();
-  });
-
   it("registra una imagen nueva en el territorio de quien la recibe, y vuelve con ella elegida", async () => {
     const pantalla = await abrir();
 

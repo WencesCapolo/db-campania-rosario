@@ -75,7 +75,7 @@ describe("Botón", () => {
     const pantalla = await render(<Boton tono="secundario">Volver</Boton>);
     const boton = await pantalla.getByRole("button", { name: "Volver" }).element();
 
-    // Story 6: a subtle hover is not an affordance. Every variant carries a
+    // A subtle hover is not an affordance. Every variant carries a
     // border, so a button looks like a button before anybody touches it — which
     // is the whole reason there is no ghost variant.
     const estilo = getComputedStyle(boton);

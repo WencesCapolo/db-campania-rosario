@@ -88,16 +88,8 @@ import {
 } from "./planilla.types";
 
 /**
- * PlanillaService — ADR 0017.
- *
- * Downstream of every other module, like `tablero`, and for the same reason: it
- * composes their repositories — Misionero, Peregrina, Asignación and the
- * territory — and nothing imports it.
- *
- * Every method takes the Actor first (ADR 0001). The downloads are reads, so
- * every rol has them. The import is three kinds of write, and each is held to
- * exactly what the same write by hand is held to: the same Zod schemas, the
- * same `exigirModalidad`, the same guards `asignar` applies.
+ * PlanillaService (ADR 0017). The import is held to exactly what the same write
+ * by hand is held to: the same Zod schemas, `exigirModalidad`, and `asignar`'s guards.
  */
 export class PlanillaService {
   // ── Descargas ──────────────────────────────────────────────────────────────

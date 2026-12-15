@@ -5,17 +5,13 @@ import { coincide, normalizar } from "@/lib/busqueda-en-pantalla";
 
 /**
  * Buscador — un solo campo para buscar en una lista larga y elegir (ADR 0015).
- *
- * Antes eran dos controles: un campo «Buscar por nombre» que achicaba un
- * `<select>` que estaba debajo. Se escribía en uno y se elegía en otro. Ahora se
- * escribe en el campo y la lista se abre debajo y se achica letra por letra.
  * Es el patrón «combobox con lista» del APG: el foco se queda en el campo, y la
  * opción en la que se está la nombra `aria-activedescendant`.
  *
  * Es para las listas de cientos: las Peregrinas de una Diócesis y quienes pueden
  * tener una. Para cuatro opciones está `Eleccion`.
  *
- * Tres cosas que la versión de dos controles ya hacía, y siguen acá:
+ * Tres reglas:
  *  - **Con una sola coincidencia, queda elegida.** Un toque menos.
  *  - **Cuando nada coincide, lo dice** debajo del campo, y no con una lista vacía.
  *  - **El filtro es `coincide`**, el mismo de todas las listas en pantalla: sin

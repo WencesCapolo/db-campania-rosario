@@ -17,36 +17,18 @@ import {
 } from "@/lib/authorization/capacidades";
 import { registrarDenegacion } from "@/lib/authorization/registro";
 import {
-  CUENTA_DADA_DE_BAJA,
   ConflictoError,
   NoAutorizadoError,
   NoEncontradoError,
-  SIN_AUTORIZACION,
   ValidacionError,
 } from "@/lib/errors";
 
 /** Why an authenticated identity has no Actor. Rendered by /sin-autorizacion. */
 export type MotivoDeRefusa = "sin-usuario" | "dado-de-baja";
 
-const MENSAJE_POR_MOTIVO: Record<MotivoDeRefusa, string> = {
-  "sin-usuario": SIN_AUTORIZACION,
-  "dado-de-baja": CUENTA_DADA_DE_BAJA,
-};
-
 /**
- * UserService
- *
- * Responsibility: who exists, and what rol they hold.
- *
- * Two rules run through everything here:
- *
- *  - A Usuario may only manage a Usuario of strictly lower rank. The one
- *    exception, settled with the user on 2026-07-25, is that an `admin` is a
- *    real person and may manage another admin.
- *  - An authenticated identity with no application row is unauthorized. It is
- *    never defaulted into a rol. This service will not create a Usuario at all —
- *    that is the invitacion module's job, and it happens because somebody with
- *    authority issued an invitation earlier.
+ * Who exists, and what rol they hold. This service never creates a Usuario:
+ * that only happens through an invitación (ADR 0003).
  */
 export class UserService {
   // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -100,21 +82,8 @@ export class UserService {
   // ── Resolución del Actor ────────────────────────────────────────────────────
 
   /**
-   * Resolves an authenticated identity onto an Actor, or returns null.
-   *
-   * Null means exactly one thing: this identity has no usable application row.
-   * It does **not** mean "create one" — the row that used to be conjured here
-   * with a `referente_local` default is the defect issue #2 exists to close, and
-   * it made authentication sufficient for authorization.
-   *
-   * Null covers two cases, both of them "no usable Actor": no row at all, and a
-   * row given de baja. A Usuario given de baja loses access while every
-   * Peregrina and Misionero they registered keeps pointing at their row, so past
-   * work stays attributable (user story 15).
-   *
-   * `resolverActor` distinguishes the two, because the person on the other end
-   * needs to know which one they are. This variant does not, because its callers
-   * only need to know whether to keep going.
+   * The Actor of an authenticated identity, or null when it has no row or a row
+   * given de baja. Null never means "create one" (ADR 0003).
    */
   static async resolverActorSiExiste(identidad: {
     id: string;
@@ -154,40 +123,9 @@ export class UserService {
     return null;
   }
 
-  /**
-   * The same resolution as `resolverActorSiExiste`, refusing instead of
-   * returning null — user story 12. Every refusal is logged.
-   */
-  static async resolverActor(identidad: {
-    id: string;
-    email: string;
-    displayName?: string | null;
-  }): Promise<CurrentUser> {
-    const actor = await UserService.resolverActorSiExiste(identidad);
-    if (actor) return actor;
-
-    const motivo = (await UserService.motivoDeRefusa(identidad.id)) ?? "sin-usuario";
-
-    console.warn(
-      "[autorizacion-denegada]",
-      JSON.stringify({
-        operacion: "UserService.resolverActor",
-        motivo,
-        identidadId: identidad.id,
-      })
-    );
-
-    throw new NoAutorizadoError(MENSAJE_POR_MOTIVO[motivo]);
-  }
-
   // ── Reads ───────────────────────────────────────────────────────────────────
 
-  /**
-   * The Usuarios of the country, for an Actor who administers somebody.
-   *
-   * Emails come from `neon_auth."user"` — they used to be a hardcoded "—" for
-   * everybody, which made the screen unusable for its actual purpose.
-   */
+  /** The Usuarios of the country, for an Actor who administers somebody. */
   static async listarUsuarios(
     actor: CurrentUser,
     opts: { incluirBajas?: boolean } = {}
@@ -200,10 +138,8 @@ export class UserService {
   }
 
   /**
-   * Identities the auth provider knows about that have no Usuario — user story
-   * 17: a half-finished provisioning, or somebody who signed in and was refused.
-   *
-   * Only for a rol that configura: acting on these is managing Usuarios.
+   * Identities with no Usuario: a half-finished provisioning, or somebody who
+   * signed in and was refused. Only for a rol that configura.
    */
   static async listarIdentidadesSinUsuario(
     actor: CurrentUser
@@ -233,11 +169,8 @@ export class UserService {
   // ── Writes ──────────────────────────────────────────────────────────────────
 
   /**
-   * Changes a Usuario's rol — user story 16, a real-world reassignment.
-   *
-   * Both ranks are checked. The Actor must outrank the Usuario as they are *and*
-   * as they are about to become, otherwise an Actor could promote somebody past
-   * themselves and inherit that rol by proxy.
+   * Changes a Usuario's rol. The Actor must outrank the Usuario both as they are
+   * and as they are about to become, or they could promote somebody past themselves.
    */
   static async actualizar(
     actor: CurrentUser,
@@ -248,8 +181,7 @@ export class UserService {
       const operacion = "UserService.actualizar";
       UserService.exigirPuedeAdministrarAlguien(actor, operacion);
 
-      // Now that an admin manages other admins, an admin could otherwise demote
-      // themselves — and the last admin doing it leaves nobody who can undo it.
+      // The last admin demoting themselves would leave nobody who can undo it.
       if (targetId === actor.id) {
         throw new ValidacionError("No podés cambiar tu propio rol.");
       }
@@ -276,11 +208,8 @@ export class UserService {
   }
 
   /**
-   * Gives a Usuario de baja — user story 15.
-   *
-   * Their access stops at the next request, because Actor resolution refuses a
-   * row with a baja. Their name stays on everything they registered: the row is
-   * never destroyed, so `createdById` keeps resolving.
+   * Access stops at the next request; the row is never destroyed, so
+   * `createdById` keeps resolving.
    */
   static async darDeBaja(
     actor: CurrentUser,
@@ -295,8 +224,7 @@ export class UserService {
       }
 
       // Includes bajas, so somebody already dado de baja is reported as such
-      // rather than as missing — "no existe" would be a lie the operator has to
-      // debug.
+      // rather than as missing.
       const actual = await UserService.exigirExistente(
         actor,
         targetId,
@@ -324,7 +252,7 @@ export class UserService {
         incluirBajas: true,
       });
       UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
-      // The shared Buzones of ADR 0016 come back only with a Diócesis/Localidad.
+      // A loading rol's account comes back only with a Diócesis/Localidad.
       if (llevaDiocesis(actual.role) && actual.diocesisLocalidadId === null) {
         throw new ValidacionError(
           "Antes de reactivarlo, asignale una Diócesis/Localidad cambiándole el rol."

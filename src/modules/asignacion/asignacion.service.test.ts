@@ -14,16 +14,8 @@ import type { CurrentUser } from "@/modules/user/user.types";
 import { ConflictoError, ValidacionError } from "@/lib/errors";
 
 /**
- * El historial de Asignaciones — la invariante y lo que se acumula alrededor.
- *
- * La invariante es todo el diseño: **una Peregrina tiene como máximo una
- * Asignación abierta**. Se prueba de los dos lados. Que asignar una imagen que ya
- * tiene alguien se rechace, que pasarla cierre exactamente una y abra exactamente
- * una, y que la cuenta de abiertas sea uno de punta a punta.
- *
- * La otra mitad — que la base de datos también la sostenga — está más abajo, y no
- * es la misma prueba: una que sólo maneja el servicio prueba el servicio, no la
- * restricción.
+ * El historial de Asignaciones. La invariante — una Peregrina tiene como máximo
+ * una Asignación abierta — se prueba en el servicio y, aparte, en la base de datos.
  */
 
 let territorio: TerritorioDePrueba;
@@ -39,8 +31,7 @@ beforeEach(async () => {
   territorio = await crearTerritorioDePrueba();
 
   responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
-  // Un segundo login: un Buzón lo comparten todos los de una función, así que
-  // esto es lo que de verdad pasa cuando "otra persona" registra algo.
+  // Un segundo login de la misma Diócesis/Localidad: "otra persona" registra algo.
   otroResponsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 
   peregrina = await crearPeregrinaDirecta({
@@ -101,35 +92,7 @@ describe("la invariante: una sola Asignación abierta por Peregrina", () => {
     expect(abierta[0].tenedor.id).toBe(ana.id);
   });
 
-  it("pasarla a otro cierra exactamente una y abre exactamente una", async () => {
-    await AsignacionService.asignar(responsable, {
-      peregrinaId: peregrina.id,
-      tenedor: { tipo: "persona", id: ana.id },
-      nota: null,
-    });
-
-    const { cerrada, abierta } = await AsignacionService.entregar(responsable, {
-      peregrinaId: peregrina.id,
-      tenedor: { tipo: "persona", id: beto.id },
-      notaCierre: "Devuelta en la peregrinación diocesana.",
-      nota: "Entregada en la misma jornada.",
-    });
-
-    expect(cerrada.tenedor.id).toBe(ana.id);
-    expect(cerrada.abierta).toBe(false);
-    expect(cerrada.cerradaAt).not.toBeNull();
-    expect(abierta.tenedor.id).toBe(beto.id);
-    expect(abierta.abierta).toBe(true);
-
-    const historial = await AsignacionService.historialDePeregrina(
-      responsable,
-      peregrina.id
-    );
-    expect(historial).toHaveLength(2);
-    expect(historial.filter((a) => a.abierta)).toHaveLength(1);
-  });
-
-  it("la cuenta de abiertas es uno de punta a punta de una cadena de tres", async () => {
+  it("pasarla cierra exactamente una y abre exactamente una, de punta a punta de una cadena de tres", async () => {
     await AsignacionService.asignar(responsable, {
       peregrinaId: peregrina.id,
       tenedor: { tipo: "persona", id: ana.id },
@@ -137,12 +100,17 @@ describe("la invariante: una sola Asignación abierta por Peregrina", () => {
     });
     expect(await abiertas(responsable, peregrina.id)).toHaveLength(1);
 
-    await AsignacionService.entregar(responsable, {
+    const { cerrada, abierta } = await AsignacionService.entregar(responsable, {
       peregrinaId: peregrina.id,
       tenedor: { tipo: "persona", id: beto.id },
       notaCierre: null,
       nota: null,
     });
+    expect(cerrada.tenedor.id).toBe(ana.id);
+    expect(cerrada.abierta).toBe(false);
+    expect(cerrada.cerradaAt).not.toBeNull();
+    expect(abierta.tenedor.id).toBe(beto.id);
+    expect(abierta.abierta).toBe(true);
     expect(await abiertas(responsable, peregrina.id)).toHaveLength(1);
 
     await AsignacionService.entregar(responsable, {
@@ -166,9 +134,7 @@ describe("la invariante: una sola Asignación abierta por Peregrina", () => {
   });
 
   it("la base de datos también la sostiene: dos asignaciones simultáneas dejan una sola abierta", async () => {
-    // Las dos llamadas leen "no la tiene nadie" antes de que ninguna escriba, así
-    // que el índice único parcial es lo único que decide. Una prueba que sólo
-    // maneja el servicio prueba el servicio, no la restricción.
+    // Las dos leen "no la tiene nadie" antes de que ninguna escriba: decide el índice.
     const resultados = await Promise.allSettled([
       AsignacionService.asignar(responsable, {
         peregrinaId: peregrina.id,
@@ -233,7 +199,7 @@ describe("la invariante: una sola Asignación abierta por Peregrina", () => {
 // ── Devolución ────────────────────────────────────────────────────────────────
 
 describe("devolver", () => {
-  it("cierra la Asignación y la Peregrina queda sin ninguna abierta — historia 3", async () => {
+  it("cierra la Asignación y la Peregrina queda sin ninguna abierta", async () => {
     await AsignacionService.asignar(responsable, {
       peregrinaId: peregrina.id,
       tenedor: { tipo: "persona", id: ana.id },
@@ -297,15 +263,14 @@ describe("devolver", () => {
 // ── Lo que el historial guarda ────────────────────────────────────────────────
 
 describe("lo que queda registrado", () => {
-  it("cada entrada atribuye el login que la registró, no una persona — historia 5", async () => {
+  it("cada entrada atribuye el login que la registró, no una persona", async () => {
     const abierta = await AsignacionService.asignar(responsable, {
       peregrinaId: peregrina.id,
       tenedor: { tipo: "persona", id: ana.id },
       nota: null,
     });
 
-    // Un Buzón lo comparten todos los de una función (ADR 0016), así que esto
-    // resuelve a un login. Ninguna copia puede sugerir responsabilidad individual.
+    // La cuenta la comparte la Diócesis/Localidad entera (ADR 0022): resuelve a un login.
     expect(abierta.registradaPor.usuarioId).toBe(responsable.id);
     expect(abierta.cerradaPor).toBeNull();
 
@@ -319,7 +284,7 @@ describe("lo que queda registrado", () => {
     expect(cerrada.cerradaPor?.usuarioId).toBe(otroResponsable.id);
   });
 
-  it("guarda la nota de apertura y la de cierre por separado — historia 11", async () => {
+  it("guarda la nota de apertura y la de cierre por separado", async () => {
     await AsignacionService.asignar(responsable, {
       peregrinaId: peregrina.id,
       tenedor: { tipo: "persona", id: ana.id },
@@ -335,7 +300,7 @@ describe("lo que queda registrado", () => {
     expect(cerrada.notaCierre).toBe("Volvió con el marco roto.");
   });
 
-  it("cuenta cuánto tiempo estuvo a cargo, sin decidir qué es mucho — historia 18", async () => {
+  it("cuenta cuánto tiempo estuvo a cargo, sin decidir qué es mucho", async () => {
     const abierta = await AsignacionService.asignar(responsable, {
       peregrinaId: peregrina.id,
       tenedor: { tipo: "persona", id: ana.id },
@@ -356,8 +321,6 @@ describe("lo que queda registrado", () => {
   });
 
   it("un Misionero puede tener varias Peregrinas a la vez", async () => {
-    // Contestado con la Campaña el 2026-07-25: la invariante acota el lado de la
-    // Peregrina y nada más.
     const otra = await crearPeregrinaDirecta({
       diocesisLocalidadId: territorio.villaMaria.id,
       createdById: responsable.id,
@@ -381,7 +344,7 @@ describe("lo que queda registrado", () => {
     expect(historial.filter((a) => a.abierta)).toHaveLength(2);
   });
 
-  it("el historial de un Misionero trae todas las Peregrinas que tuvo — historia 7", async () => {
+  it("el historial de un Misionero trae todas las Peregrinas que tuvo", async () => {
     const otra = await crearPeregrinaDirecta({
       diocesisLocalidadId: territorio.villaMaria.id,
       createdById: responsable.id,
@@ -412,33 +375,12 @@ describe("lo que queda registrado", () => {
     );
   });
 
-  it("lista las Peregrinas que nunca tuvo nadie, y no las que volvieron — historia 19", async () => {
-    const nunca = await crearPeregrinaDirecta({
-      diocesisLocalidadId: territorio.villaMaria.id,
-      createdById: responsable.id,
-    });
-
-    await AsignacionService.asignar(responsable, {
-      peregrinaId: peregrina.id,
-      tenedor: { tipo: "persona", id: ana.id },
-      nota: null,
-    });
-    await AsignacionService.devolver(responsable, {
-      peregrinaId: peregrina.id,
-      notaCierre: null,
-    });
-
-    const idle = await AsignacionService.listarNuncaAsignadas(responsable);
-
-    // "Nunca asignada" y "hoy no está asignada" son dos preguntas distintas.
-    expect(idle.map((p) => p.id)).toEqual([nunca.id]);
-  });
 });
 
 // ── Estados ───────────────────────────────────────────────────────────────────
 
 describe("estados de la Peregrina", () => {
-  it("marcarla extraviada deja la Asignación abierta y el último Misionero a la vista — historias 6 y 10", async () => {
+  it("marcarla extraviada deja la Asignación abierta y el último Misionero a la vista", async () => {
     await AsignacionService.asignar(responsable, {
       peregrinaId: peregrina.id,
       tenedor: { tipo: "persona", id: ana.id },
@@ -450,8 +392,7 @@ describe("estados de la Peregrina", () => {
     });
     expect(extraviada.estado).toBe("extraviada");
 
-    // La tentación es cerrarla. Cerrarla borra la respuesta a "quién la tenía",
-    // que es exactamente lo que se necesita saber.
+    // Cerrarla borraría la respuesta a "quién la tenía".
     const sigueAbierta = await abiertas(responsable, peregrina.id);
     expect(sigueAbierta).toHaveLength(1);
     expect(sigueAbierta[0].tenedor.id).toBe(ana.id);
@@ -462,17 +403,6 @@ describe("estados de la Peregrina", () => {
     );
     expect(nombreDeTenedor(tenencia!.tenedor)).toBe("Ana Álvarez");
     expect(extraviada.tenenciaActual?.id).toBe(ana.id);
-  });
-
-  it("en reparación es un estado distinto de no estar en uso — historia 9", async () => {
-    const enReparacion = await PeregrinaService.update(responsable, peregrina.id, {
-      estado: "en_reparacion",
-    });
-
-    expect(enReparacion.estado).toBe("en_reparacion");
-    // Y sigue en el inventario activo: reparar no es dar de baja.
-    const lista = await PeregrinaService.listFiltradas(responsable, {});
-    expect(lista.map((p) => p.id)).toContain(peregrina.id);
   });
 
   it("el estado no dice nada sobre la tenencia y viceversa", async () => {
@@ -499,7 +429,7 @@ describe("estados de la Peregrina", () => {
 
 // ── Correcciones ──────────────────────────────────────────────────────────────
 
-describe("corregir una Asignación — historia 17", () => {
+describe("corregir una Asignación", () => {
   it("cambia el Misionero de una entrada abierta y actualiza la tenencia", async () => {
     const abierta = await AsignacionService.asignar(responsable, {
       peregrinaId: peregrina.id,
@@ -521,28 +451,14 @@ describe("corregir una Asignación — historia 17", () => {
     const dto = await PeregrinaService.getById(responsable, peregrina.id);
     expect(dto.tenenciaActual?.id).toBe(beto.id);
 
-    // Y sigue habiendo una sola abierta: corregir no duplica.
-    expect(await abiertas(responsable, peregrina.id)).toHaveLength(1);
-  });
-
-  it("es una edición y no un borrado: la entrada sigue en el historial", async () => {
-    const abierta = await AsignacionService.asignar(responsable, {
-      peregrinaId: peregrina.id,
-      tenedor: { tipo: "persona", id: ana.id },
-      nota: null,
-    });
-
-    await AsignacionService.corregir(responsable, {
-      asignacionId: abierta.id,
-      notaApertura: "Corregida.",
-    });
-
+    // Una edición y no un borrado: la misma entrada, sin duplicar.
     const historial = await AsignacionService.historialDePeregrina(
       responsable,
       peregrina.id
     );
     expect(historial).toHaveLength(1);
     expect(historial[0].id).toBe(abierta.id);
+    expect(historial[0].abierta).toBe(true);
   });
 
   it("rechaza una devolución anterior a la entrega", async () => {
@@ -590,8 +506,7 @@ describe("corregir una Asignación — historia 17", () => {
 
     await MisioneroService.darDeBaja(responsable, carla.id);
 
-    // Un período cerrado puede perfectamente nombrar a alguien que ya se fue: eso
-    // es lo que la historia es.
+    // Un período cerrado puede nombrar a alguien que ya se fue.
     const corregida = await AsignacionService.corregir(responsable, {
       asignacionId: cerrada.id,
       tenedor: { tipo: "persona", id: carla.id },

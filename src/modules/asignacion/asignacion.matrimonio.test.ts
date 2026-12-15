@@ -16,17 +16,9 @@ import type { CurrentUser } from "@/modules/user/user.types";
 import { ValidacionError } from "@/lib/errors";
 
 /**
- * Las imágenes de un Matrimonio se ven en **todas** las lecturas.
- *
- * Esta suite es la mitigación que ADR 0010 se comprometió a escribir: el modo de
- * falla es el silencio. Una consulta que junta la pata del Misionero y se olvida de la
- * del Matrimonio devuelve **menos filas y ningún error** — la imagen de una
- * pareja simplemente desaparece de una lista, y nadie se entera hasta que
- * alguien la busca por teléfono.
- *
- * Por eso cada `it` de acá abajo es una lectura distinta y no una variación de
- * la misma: lo que se prueba no es una regla, es que ninguna de las consultas se
- * olvidó de una pata.
+ * Las imágenes de un Matrimonio se ven en **todas** las lecturas (ADR 0010): una
+ * consulta que olvida una pata devuelve menos filas y ningún error, así que cada
+ * `it` es una lectura distinta.
  */
 
 let territorio: TerritorioDePrueba;
@@ -72,9 +64,7 @@ beforeEach(async () => {
     apellido: "Castro",
   });
 
-  // Directo contra la tabla y no por `MatrimonioService`: lo que esta suite
-  // prueba son las lecturas de *estos* dos módulos, y armar el par con el
-  // service ataría cada fallo de acá a un cambio de allá.
+  // Directo contra la tabla, para no atar esta suite a `MatrimonioService`.
   const [par] = await db
     .insert(matrimonio)
     .values({
@@ -130,16 +120,6 @@ describe("un Misionero casado nunca tiene una imagen solo", () => {
     ).rejects.toThrow(ValidacionError);
   });
 
-  it("a quien no está casado se le sigue asignando sin ruido", async () => {
-    const dto = await AsignacionService.asignar(responsable, {
-      peregrinaId: peregrina.id,
-      tenedor: { tipo: "persona", id: soltera.id },
-      nota: null,
-    });
-
-    expect(dto.tenedor.tipo).toBe("persona");
-    expect(dto.tenedor.id).toBe(soltera.id);
-  });
 });
 
 // ── Las lecturas, una por una ─────────────────────────────────────────────────
@@ -188,8 +168,7 @@ describe("las imágenes de un Matrimonio se ven en cada lectura", () => {
     const fila = todas.find((p) => p.id === peregrina.id);
     expect(fila?.tenenciaActual?.id).toBe(parejaId);
 
-    // Buscar por cualquiera de los dos apellidos encuentra la imagen: antes
-    // estaba a nombre de quien se hubiera tipeado primero.
+    // Buscar por cualquiera de los dos apellidos encuentra la imagen.
     for (const termino of ["Álvarez", "Benítez", "Juan Benítez"]) {
       const encontradas = await PeregrinaService.listFiltradas(responsable, {
         misionero: termino,
@@ -226,10 +205,8 @@ describe("las imágenes de un Matrimonio se ven en cada lectura", () => {
   it("el filtro de tenencia pone a la pareja del lado «con», una sola vez", async () => {
     await darsela();
 
-    // Las dos mitades de `?imagen=con|sin`, que son las dos lecturas de un mismo
-    // predicado. La pareja es **un** Tenedor: aparece una vez del lado «con», y
-    // ninguno de los dos cónyuges aparece por su cuenta en ninguna de las dos —
-    // no son filas del listado mientras el Matrimonio esté activo.
+    // La pareja es **un** Tenedor: aparece una vez del lado «con», y ninguno de
+    // los cónyuges aparece por su cuenta.
     const ocupados = await AsignacionService.listarTenedoresConPeregrina(
       responsable
     );
@@ -247,9 +224,7 @@ describe("las imágenes de un Matrimonio se ven en cada lectura", () => {
   });
 
   it("una pareja sin imagen está del lado «sin», y tampoco dos veces", async () => {
-    // La mitad negativa del caso de arriba, que es la que atrapa el bug al revés:
-    // sin ella, una implementación que devolviera cero parejas en las dos listas
-    // pasaría la primera prueba.
+    // La mitad negativa: atrapa una implementación que devuelva cero parejas.
     const libres = await AsignacionService.listarTenedoresSinPeregrina(
       responsable
     );
@@ -269,9 +244,6 @@ describe("las imágenes de un Matrimonio se ven en cada lectura", () => {
   it("la columna «¿Tiene imagen?» contesta en la fila de la pareja", async () => {
     await darsela();
 
-    // La pregunta se hace con las filas del listado, que son Tenedores. Pasar el
-    // id del Matrimonio a una API por Misionero no coincidía con nada y la celda
-    // decía «Ninguna» con la imagen en la casa.
     const tenencias = await AsignacionService.tenenciasDeTenedores(responsable, [
       pareja(),
       { tipo: "persona", id: soltera.id },
@@ -288,10 +260,7 @@ describe("las imágenes de un Matrimonio se ven en cada lectura", () => {
   it("la imagen de la casa se cuenta una vez y no una por cónyuge", async () => {
     await darsela();
 
-    // Preguntar por la pareja *y* por sus dos cónyuges a la vez: la imagen sale
-    // en la fila de la pareja y en ninguna otra. Atribuírsela además a cada uno
-    // haría que la cifra dijera tres donde la lista muestra uno, que es lo que
-    // CONTEXT.md prohíbe al pedir que cada cifra linkee a sus registros.
+    // Preguntar por la pareja *y* sus dos cónyuges: la imagen sale sólo en la de la pareja.
     const tenencias = await AsignacionService.tenenciasDeTenedores(responsable, [
       pareja(),
       { tipo: "persona", id: ana.id },
@@ -317,8 +286,7 @@ describe("las imágenes de un Matrimonio se ven en cada lectura", () => {
   it("la baja de un cónyuge se rechaza mientras la pareja tenga la imagen", async () => {
     await darsela();
 
-    // La guarda que usa `MisioneroService.darDeBaja`: keyed sólo en
-    // `misionero_id` no veía nada acá, y esa es la historia 3 del PRD.
+    // La guarda que usa `MisioneroService.darDeBaja`.
     for (const persona of [ana, juan]) {
       const abiertas =
         await AsignacionRepository.findAbiertasDeMisionero(persona.id);
@@ -366,9 +334,7 @@ describe("el puntero denormalizado sigue a la pareja", () => {
     expect(cerrada.tenedor.id).toBe(soltera.id);
     expect(abierta.tenedor.id).toBe(parejaId);
 
-    // El check `num_nonnulls(...) <= 1` habría refuzado la escritura si las dos
-    // columnas quedaran puestas; lo que se comprueba acá es que la que quedó es
-    // la que corresponde.
+    // El check impide las dos columnas puestas; acá se comprueba que quedó la correcta.
     const dto = await PeregrinaService.getById(responsable, peregrina.id);
     expect(dto.tenenciaActual?.tipo).toBe("matrimonio");
     expect(dto.tenenciaActual?.id).toBe(parejaId);

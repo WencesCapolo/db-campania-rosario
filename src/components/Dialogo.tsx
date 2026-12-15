@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
  * Opened with `showModal()`, which is the whole reason this is not a styled
  * `div`. The browser then owns focus trapping, Escape, focus restoration to the
  * trigger, scroll locking, the backdrop, and the `dialog` role a screen reader
- * announces — stories 7, 8 and 9. A hand-rolled modal typically gets several of
+ * announces. A hand-rolled modal typically gets several of
  * those wrong and nobody notices, because everything looks fine with a mouse.
  *
  * What this adds is only what the platform leaves out:

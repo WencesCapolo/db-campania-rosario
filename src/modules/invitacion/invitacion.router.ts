@@ -8,14 +8,8 @@ import type { ActionResult, InvitacionDTO } from "./invitacion.types";
 import { aResultado } from "@/lib/errors";
 
 /**
- * InvitacionRouter — Next.js server actions.
- *
- * Resolves the Actor, parses input with Zod, delegates, revalidates, maps errors
- * in one place. No business logic.
- *
- * There is no "accept invitation" action. Accepting happens inside
- * getCurrentUser() on first sign-in, because the person accepting has no Actor to
- * authenticate an action with — the invitation itself is their authorisation.
+ * No "accept invitation" action: accepting happens inside getCurrentUser() on
+ * first sign-in, since the person accepting has no Actor yet.
  */
 
 export async function getInvitacionesPendientesAction(): Promise<

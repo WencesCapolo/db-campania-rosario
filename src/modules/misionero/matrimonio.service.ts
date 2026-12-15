@@ -16,25 +16,12 @@ import {
   AsignacionRepository,
   type AsignacionCompleta,
 } from "@/modules/asignacion/asignacion.repository";
-// ↑ A service reading another module's *repository* for a cross-entity guard —
-//   the same import `MisioneroService` has carried since issue 3, for the same
-//   baja. Only the repository, never the other service. The one-way chain
-//   constrains the *schema* imports; this one closes nothing.
 import { ConflictoError, NoEncontradoError } from "@/lib/errors";
 import { exigirDiocesis } from "@/lib/authorization/capacidades";
 
 /**
- * MatrimonioService
- *
- * Responsibility: business logic for the Matrimonio — a couple who take charge
- * of a Peregrina together, and who are **one** Tenedor rather than two people
- * (ADR 0010).
- *
- * Every method takes the Actor first, like every other service here. The wrinkle
- * this one has and the others do not: a Matrimonio has no territory column, so
- * its territory is spouse A's — which is only well defined because `create`
- * writes the same Diócesis/Localidad to both spouses, in the same transaction.
- * That invariant is this file's to keep.
+ * A Matrimonio is **one** Tenedor (ADR 0010). It has no territory column, so its
+ * territory is spouse A's; this file keeps both spouses in the same Diócesis.
  */
 export class MatrimonioService {
   // ── Reads ──────────────────────────────────────────────────────────────────
@@ -47,24 +34,8 @@ export class MatrimonioService {
   // ── Writes ─────────────────────────────────────────────────────────────────
 
   /**
-   * Two Misioneros and one Matrimonio, in one submit and one transaction.
-   *
-   * Half a marriage is not a thing. A crash between the second insert and the
-   * third would leave two individuals nobody meant to enter — and worse, two
-   * individuals each selectable on their own in every picker, which is exactly
-   * the state this feature exists to end. The transaction itself lives in
-   * `MatrimonioRepository.crear`, where the statements are; this method decides
-   * what goes into it.
-   *
-   * **Both spouses get the same `diocesisLocalidadId`, and this is the only
-   * place that is true by construction.** Everything downstream leans on it: the
-   * couple's Diócesis filter, its Región on the tablero and its place in the
-   * listado are all read off spouse A. Two spouses in two Diócesis would make "the couple's
-   * territory" a coin flip.
-   *
-   * Each spouse's `telefono` is their own and both are optional. It was a single
-   * household number at first; a couple has two, and the second is the one
-   * somebody reaches for when the first does not answer.
+   * Two Misioneros and one Matrimonio, all or nothing. **Both spouses get the
+   * same `diocesisLocalidadId`**: everything downstream reads it off spouse A.
    */
   static async create(
     actor: CurrentUser,
@@ -74,9 +45,7 @@ export class MatrimonioService {
       const territorio = await exigirDiocesisVigente(input.diocesisLocalidadId);
       exigirDiocesis(actor, input.diocesisLocalidadId, "MatrimonioService.create");
 
-      // What the household shares, and only that: the territory is the invariant
-      // spouse A's row is read for, and the Centro is one place. The teléfono is
-      // *not* here — each spouse has their own, both optional.
+      // What the household shares; each spouse keeps their own teléfono.
       const comunes = {
         estado: "activo" as const,
         diocesisLocalidadId: territorio.diocesis.id,
@@ -117,14 +86,7 @@ export class MatrimonioService {
     });
   }
 
-  /**
-   * A correction to a couple already entered.
-   *
-   * Moving the household moves **both** spouses, in one transaction — the shared
-   * territory is the invariant `create` establishes, and an edit that moved one
-   * of them would break it quietly, leaving the couple filed under one Diócesis
-   * and half of it under another.
-   */
+  /** Moving the household moves **both** spouses, in one transaction. */
   static async update(
     actor: CurrentUser,
     id: string,
@@ -215,27 +177,8 @@ export class MatrimonioService {
   }
 
   /**
-   * The Matrimonio ended — a separation, or a death.
-   *
-   * Soft, like every other baja: the closed Asignaciones the couple held keep
-   * pointing here, because what the historial says about a period is what was
-   * true then. Setting it also hands the two spouses back their individual
-   * lives, with no code anywhere doing that on purpose — the roster's
-   * `not exists (active marriage)` clause simply stops matching them.
-   *
-   * Refused while an Asignación is open, exactly as `misionero.bajaAt` is: an
-   * image physically in that house has not left the inventory, whatever the
-   * paperwork says, and ending the household first is how images get lost.
-   *
-   * Reading `AsignacionRepository` from here is legal and is not a cycle —
-   * CLAUDE.md §4: a service may read another module's **repository** for a
-   * cross-entity guard, never another module's service. `MisioneroService` has
-   * done exactly this for its own baja since issue 3. Only the *schema* imports
-   * run one way.
-   *
-   * Every open Asignación counts, wherever the image is filed, like the
-   * Misionero guard it mirrors: the image can have moved Diócesis while it sat
-   * in the couple's house.
+   * The Matrimonio ended. Soft, so history keeps resolving to the couple;
+   * refused while any Asignación of theirs is open, wherever the image is filed.
    */
   static async baja(actor: CurrentUser, id: string): Promise<MatrimonioDTO> {
     return enNombreDe(actor, async () => {
@@ -259,12 +202,8 @@ export class MatrimonioService {
   // ── Helpers privados ───────────────────────────────────────────────────────
 
   /**
-   * The couple, given de baja or not, or a refusal that says it does not exist.
-   *
-   * The two spouses are supposed to share a Diócesis, and everything about the
-   * couple's territory is read off spouse A. If that ever stops being true the
-   * couple is half-filed, so it is worth a line in the log rather than a
-   * silently wrong Región on the tablero.
+   * The couple, given de baja or not. Logs a couple whose spouses are in two
+   * Diócesis, since its territory is read off spouse A.
    */
   private static async exigirExistente(
     actor: CurrentUser,
@@ -292,12 +231,7 @@ export class MatrimonioService {
     return row;
   }
 
-  /**
-   * Why a Matrimonio cannot be ended yet, in the words of somebody who has to
-   * act on it: every Código still in the house, so the refusal has a way out.
-   *
-   * Deliberately parallel to `MisioneroService.mensajeDePendientes`.
-   */
+  /** Every Código still in the house, so the refusal has a way out. */
   private static mensajeDePendientes(
     actual: MatrimonioConEsposos,
     pendientes: AsignacionCompleta[]

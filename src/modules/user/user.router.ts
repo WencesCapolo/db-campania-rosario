@@ -11,16 +11,7 @@ import type {
 } from "./user.types";
 import { aResultado } from "@/lib/errors";
 
-/**
- * UserRouter
- *
- * Responsibility: Next.js server actions — the entry point from the UI. Resolve
- * the Actor, parse input, delegate, revalidate, map errors in one place.
- *
- * There is no `createUserAction`. A Usuario is created by accepting an
- * invitation, so the action that used to mint a row with `crypto.randomUUID()` —
- * an id no session could ever match — is gone. See invitacion.router.
- */
+/** There is no `createUserAction`: a Usuario is created by accepting an invitation. */
 
 export async function getUsersAction(opts?: {
     incluirBajas?: boolean;
@@ -29,7 +20,6 @@ export async function getUsersAction(opts?: {
     return UserService.listarUsuarios(actor, opts ?? {});
 }
 
-/** User story 17 — a half-finished provisioning should not go unnoticed. */
 export async function getIdentidadesSinUsuarioAction(): Promise<
     IdentidadHuerfanaDTO[]
 > {
@@ -37,7 +27,6 @@ export async function getIdentidadesSinUsuarioAction(): Promise<
     return UserService.listarIdentidadesSinUsuario(actor);
 }
 
-/** User story 16 — a real-world reassignment: a new rol. */
 export async function actualizarUsuarioAction(
     targetId: string,
     input: unknown
@@ -62,7 +51,6 @@ export async function actualizarUsuarioAction(
     return result;
 }
 
-/** User story 15 — access ends, attributions stay. */
 export async function darDeBajaUsuarioAction(
     targetId: string
 ): Promise<ActionResult<UserDTO>> {

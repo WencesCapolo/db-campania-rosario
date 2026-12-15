@@ -10,8 +10,7 @@ import type { UsoTerritorio } from "@/modules/territorio/territorio.types";
 /**
  * Retirar un territorio, con la cuenta de lo que lo usa mostrada primero.
  *
- * The count comes first, and it is the whole design of this control — user
- * story 10. A territory is not a row somebody owns; it is a row that a hundred
+ * The count comes first, and it is the whole design of this control. A territory is not a row somebody owns; it is a row that a hundred
  * Peregrinas and Misioneros point at, and the person retiring it usually cannot
  * say how many. So the dialog does not ask "are you sure" and then fail: it
  * asks the database, shows what depends on this territory, and only then offers

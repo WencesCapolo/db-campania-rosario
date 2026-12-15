@@ -4,32 +4,12 @@ import { useCallback, useState } from "react";
 import type { z } from "zod";
 
 /**
- * Validación al salir del campo — story 15.
+ * Validación al salir del campo (ADR 0008): on blur, never on keystroke; typing
+ * clears a message rather than creating one; and the judge is the same Zod
+ * schema the router parses, so client and server never disagree.
  *
- * The complaint being answered is precise: somebody fills in eight fields, presses
- * Guardar, and is shown eight errors at once, none of which is where their eyes
- * are. Told at the moment they leave a field, the same person fixes one thing
- * while it is still the thing they were thinking about.
- *
- * Three rules, and each is a deliberate choice about *when* rather than about
- * what:
- *
- *  - **On blur, never on keystroke.** "El nombre es obligatorio" appearing after
- *    the first letter of a name is an accusation, and by the third letter it is
- *    already wrong. Blur is the moment the person has declared the field finished.
- *  - **Typing clears an error, it does not create one.** Once the message is on
- *    screen it is about a value that no longer exists, so it goes as soon as the
- *    value changes; the next blur decides whether it comes back.
- *  - **The Zod schema is the judge.** The same schema the router parses, so the
- *    message shown as somebody leaves the field is the exact message the server
- *    would have produced. Two sources for one rule is how a form accepts what the
- *    service then refuses.
- *
- * The value is passed in already converted, because the DOM has strings and the
- * schemas have numbers and nulls: an Año de consagración leaves the input as
- * `"19"` and the schema expects a number, so the call site — which knows that an
- * empty field means "not recorded" and not zero — does the conversion. That
- * conversion is the same expression the submit path uses.
+ * The value arrives already converted to what the schema expects (an empty
+ * field may mean null, not ""), by the same expression the submit path uses.
  */
 
 type Errores<T> = Partial<Record<keyof T & string, string>>;
@@ -42,14 +22,8 @@ export interface ValidacionAlSalir<T> {
   /** Drop a field's message, because its value has changed under it. */
   alEscribir: (campo: keyof T & string) => void;
   /**
-   * A message the form produced itself, for a rule about the *input* rather than
-   * about the domain.
-   *
-   * There is one such rule: an Año de consagración is four digits in a text box
-   * and a number in the schema, and `Number("mil")` is `NaN`, which Zod refuses
-   * in English. The Campaña's forms are Spanish, so the shape of the typing is
-   * checked at the call site and the domain rule — not before 1900, not in the
-   * future — stays in the schema where the service reads it.
+   * A message the form produced itself, for a rule about the shape of the typed
+   * input rather than about the domain, which stays in the schema.
    */
   marcar: (campo: keyof T & string, mensaje: string) => void;
   /** Everything valid so far — false while any message is on screen. */
@@ -100,28 +74,21 @@ export function useValidacionAlSalir<
 }
 
 /**
- * One field against its own rule, and nothing about the rest of the form.
- *
- * A field the schema does not describe validates as fine rather than throwing. It
- * is a typo in a call site, and turning it into a crash on blur would take the
- * whole form down over a mislabelled input; the router still parses the object,
- * so nothing invalid can be saved because of it.
+ * One field against its own rule. A field the schema does not describe passes
+ * rather than crashing the form on blur; the router still parses the object.
  */
 function mensajeDelCampo(
   schema: z.ZodObject<z.ZodRawShape>,
   campo: string,
   valor: unknown
 ): string | undefined {
-  // `shape` is typed as Zod's internal `$ZodType`, which has no `safeParse` on it
-  // — the cast is to the public type the value already is at runtime, and it is
-  // the only one in this file.
+  // `shape` is typed as Zod's internal `$ZodType`, without `safeParse`; this is
+  // the public type it already is at runtime.
   const regla = schema.shape[campo] as z.ZodType | undefined;
   if (!regla) return undefined;
 
   const resultado = regla.safeParse(valor);
   if (resultado.success) return undefined;
 
-  // The first issue only. A field with two problems has one the person can act
-  // on, and it is the first.
   return resultado.error.issues[0]?.message ?? "Ese valor no es válido.";
 }

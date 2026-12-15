@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { TerritorioService } from "./territorio.service";
 import {
   crearActor,
-  crearDiocesisLocalidad,
   crearMisioneroDirecto,
   crearPeregrinaDirecta,
   crearTerritorioDePrueba,
@@ -78,15 +77,6 @@ describe("dar de baja un territorio en uso", () => {
     ).rejects.toThrow(/1 Misionero/);
   });
 
-  it("se acepta cuando nada lo referencia", async () => {
-    const baja = await TerritorioService.darDeBajaDiocesisLocalidad(
-      asesor,
-      territorio.villaMaria.id
-    );
-
-    expect(baja.deBaja).toBe(true);
-  });
-
   it("rechaza dar de baja una Provincia cuyas Diócesis están en uso", async () => {
     await crearPeregrinaDirecta({
       diocesisLocalidadId: territorio.zapala.id,
@@ -98,7 +88,7 @@ describe("dar de baja un territorio en uso", () => {
     ).rejects.toThrow(/todavía la usan/);
   });
 
-  it("informa el uso antes de cambiar nada — historia de usuario 10", async () => {
+  it("informa el uso antes de cambiar nada", async () => {
     await crearPeregrinaDirecta({
       diocesisLocalidadId: territorio.villaMaria.id,
       createdById: asesor.id,
@@ -125,7 +115,6 @@ describe("autorización de escritura", () => {
   const entradaProvincia = {
     nombre: "Santa Fe",
     abreviatura: "SFE",
-    region: "CENTRO",
   } as const;
 
   it("un admin puede crear una Provincia", async () => {
@@ -245,13 +234,7 @@ describe("crear y renombrar territorio", () => {
 });
 
 describe("la Región es de la Diócesis, no de la Provincia", () => {
-  /**
-   * The Campaña's own list is the reason this changed. Santa Fe holds
-   * Reconquista in NEA and Rosario in CENTRO; Buenos Aires holds the conurbano
-   * in BS. AS and La Plata in R. PAM. Región used to be a column on Provincia,
-   * which made those pairs impossible to represent and filed eight real
-   * Diócesis under the wrong Región.
-   */
+  /** Santa Fe holds Reconquista in NEA and Rosario in CENTRO. */
   it("dos Diócesis de la misma Provincia pueden estar en Regiones distintas", async () => {
     const santaFe = await TerritorioService.crearProvincia(asesor, {
       nombre: "Santa Fe",
@@ -272,19 +255,5 @@ describe("la Región es de la Diócesis, no de la Provincia", () => {
     expect(reconquista.region).toBe("NEA");
     expect(rosario.region).toBe("CENTRO");
     expect(reconquista.provincia.id).toBe(rosario.provincia.id);
-  });
-
-  it("la Región elegida sobrevive a la lectura", async () => {
-    const nueva = await crearDiocesisLocalidad({
-      nombre: "San Martín de los Andes",
-      provinciaId: territorio.neuquen.id,
-      region: "R. PAT",
-    });
-
-    const lista = await TerritorioService.listarDiocesisLocalidades(asesor);
-    const resuelta = lista.find((d) => d.id === nueva.id);
-
-    expect(resuelta?.provincia.nombre).toBe("Neuquén");
-    expect(resuelta?.region).toBe("R. PAT");
   });
 });

@@ -23,39 +23,13 @@ import type { TenedorDTO } from "@/modules/misionero/matrimonio.types";
 import type { PeregrinaDTO } from "@/modules/peregrina/peregrina.types";
 
 /**
- * Registrar que una Peregrina pasó a un Misionero — historias 1, 2, 8, 21 y 22.
+ * Registrar que una Peregrina pasó a un Tenedor, en tres pasos: un paso, una
+ * decisión. Si la imagen ya está afuera no se rechaza: el flujo elige entre
+ * `asignar` y `entregar`, y la confirmación nombra el período que se cierra.
  *
- * Three steps rather than one form: "Paso 1: Elegir Misionero", "Paso 2: Elegir
- * Imagen", "Confirmar". The people entering these records are often older adults
- * doing it from a phone in a parish hall, and a single screen with two pickers and
- * two notes is the form they give up on.
- *
- * One step is one decision, one thumb, no scrolling to find the button. The Volver
- * at each step goes back without losing what was already chosen.
- *
- * If the image is already out, this does not refuse: it says who has it and closes
- * that period as it opens the next, which is exactly what "she passed it on to me"
- * means. Assigning an image nobody has and handing one on are different service
- * operations — `asignar` and `entregar` — and the flow picks between them so the
- * person does not have to know that. The confirmation states the consequence and
- * names whose period closes, in the future tense, because that sentence is what
- * they are agreeing to rather than a report of what already happened.
- *
- * On the primitives now, and two things about it changed. The empty state used to
- * tell somebody to go and register a Misionero, with no link, to a route that did
- * not exist; it links, and the route exists. And step 2 says who has each image in
- * the option itself — finding that out at the confirmation is finding out after
- * the point where choosing a different image was still easy.
- *
- * Los dos pasos que eligen son un `Buscador`, un solo campo donde se escribe y se
- * elige (ADR 0015). Antes eran un campo de búsqueda y, debajo, un `<select>` que
- * se achicaba: dos controles para una sola decisión.
- *
- * El paso 1 elige un **Tenedor**, no una persona: una imagen la puede tener un
- * Misionero o un Matrimonio, y la lista es una sola con las dos clases adentro
- * (ADR 0010). Un Misionero casado no aparece — la pareja lo reemplaza — así que
- * no hay forma de elegir una opción que el service vaya a rechazar. El valor de
- * cada opción es `persona:abc` / `matrimonio:def`: un string.
+ * El paso 1 elige un Tenedor, persona o Matrimonio (ADR 0010); un Misionero casado
+ * no aparece, porque la pareja lo reemplaza. Los dos pasos que eligen son un
+ * `Buscador` (ADR 0015).
  */
 
 type Paso = 1 | 2 | 3;

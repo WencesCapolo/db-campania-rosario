@@ -5,12 +5,8 @@ import {
 } from "./territorio.repository";
 
 /**
- * The Diócesis/Localidad a Peregrina, a Misionero or a Matrimonio is being
- * filed under, refused when it does not exist or has been given de baja.
- *
- * One guard for every write that files a record somewhere — create and edit
- * alike. The edits used to check only that the Diócesis existed, so a record
- * could be moved into one that had been retired.
+ * The Diócesis/Localidad a record is being filed under, refused when it does
+ * not exist or has been given de baja — for create and edit alike.
  */
 export async function exigirDiocesisVigente(
   id: string

@@ -21,7 +21,7 @@ import Boton from "./Boton";
 
 /**
  * Cargando — an honest placeholder while data is on its way, so a slow
- * connection does not look like a broken screen (story 10).
+ * connection does not look like a broken screen.
  *
  * Grey blocks roughly the shape of the rows that are coming, rather than a
  * spinner: a spinner says "something is happening", a skeleton says "a list is
@@ -51,7 +51,7 @@ export function Cargando({
 }
 
 /**
- * PanelDeError — something failed, and there is a way out of it (story 11).
+ * PanelDeError — something failed, and there is a way out of it.
  *
  * The retry is the point. A dropped connection in a parish office is the common
  * case, and without a retry the recovery is "start the whole task again".
@@ -101,7 +101,7 @@ export function PanelDeError({
 }
 
 /**
- * Vacío — the query succeeded and there is nothing (story 12).
+ * Vacío — the query succeeded and there is nothing.
  *
  * Only ever for that. It says so plainly and says what to do next, because an
  * empty screen with no instruction is indistinguishable from a broken one to

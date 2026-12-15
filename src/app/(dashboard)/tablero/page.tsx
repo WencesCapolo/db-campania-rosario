@@ -29,13 +29,12 @@ import {
  * cómo está repartido el inventario, y cada cifra lleva a los registros.
  *
  * Every figure is a link to the records behind it where the listado can filter
- * by it, carrying the filters that produced it (story 21). The links are built
+ * by it, carrying the filters that produced it. The links are built
  * from `comoQueryString`, the same function the filter form writes the address
  * with, so a figure and the list it leads to cannot disagree about what was
  * asked. Provincia and año are not links: the listado has no filter for either.
  *
- * `Suspense` is what makes story 25 true: the shell, the heading and the filters
- * paint immediately and the figures stream in behind a skeleton.
+ * `Suspense` lets the shell, the heading and the filters paint immediately and the figures stream in behind a skeleton.
  *
  * The read is deliberately not wrapped in a try. A failure reaches `error.tsx`.
  * A tablero of zeros in its place would say "your Campaña is empty" to somebody

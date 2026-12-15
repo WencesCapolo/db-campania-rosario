@@ -17,22 +17,9 @@ import BajaDeMisionero from "./BajaDeMisionero";
 import { EditarMisionero } from "./EditarMisioneroForm";
 
 /**
- * Un Misionero, y todo lo que tuvo.
- *
- * A route that did not exist: the sidebar linked to /misionero and got a 404,
- * and nothing anywhere could link to a person.
- *
- * The first question is what they have right now, because that is what somebody
- * asks when an image needs finding. Everything they have *had* is under it, most
- * recent first, because that is a different question and a rarer one.
- *
- * A Misionero given de baja still renders, with everything they held still
- * naming them. That is user story 15 and the reason nothing is destroyed — the
- * row exists so the history keeps resolving.
- *
- * Neither read is wrapped in a try. A refusal belongs to the (dashboard) error
- * boundary; rendering it as "no tuvo ninguna imagen" would assert something
- * about a person this Actor is not allowed to see.
+ * Un Misionero: lo que tiene ahora, y debajo lo que tuvo. Uno dado de baja se sigue
+ * mostrando, porque la historia tiene que seguir resolviendo. Las lecturas no van
+ * en un try: una negativa es del error boundary de (dashboard).
  */
 
 export const dynamic = "force-dynamic";

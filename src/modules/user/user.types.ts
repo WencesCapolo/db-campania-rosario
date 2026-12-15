@@ -6,7 +6,7 @@ import type { Role } from "./user.schema";
 export type { ActionResult } from "@/lib/action-result";
 
 // ── CurrentUser ───────────────────────────────────────────────────────────────
-// The Actor. Every service method takes one as its first parameter — ADR 0001.
+// The Actor (ADR 0001).
 
 export interface CurrentUser {
   id: string;
@@ -28,17 +28,15 @@ export interface UserDTO {
   diocesisLocalidad: { id: string; nombre: string } | null;
   deBaja: boolean;
   /**
-   * There is an application row but no identity in the auth provider. ADR 0002
-   * declines a foreign key into `neon_auth` because Neon migrates that schema
-   * beneath us, so deleting somebody in the Neon console leaves this behind and
-   * the management screen has to say so.
+   * An application row with no identity: there is no foreign key into
+   * `neon_auth` (ADR 0002), so a deletion in the Neon console leaves this behind.
    */
   sinIdentidad: boolean;
   createdById: string | null;
   createdAt: Date;
 }
 
-/** An identity the provider knows about that has no Usuario — user story 17. */
+/** An identity the provider knows about that has no Usuario. */
 export interface IdentidadHuerfanaDTO {
   id: string;
   email: string | null;
@@ -47,14 +45,11 @@ export interface IdentidadHuerfanaDTO {
 }
 
 // ── Inputs ────────────────────────────────────────────────────────────────────
-// There is no "create Usuario" input. Usuarios are created by accepting an
-// invitation — see the invitacion module — because nobody self-registers and
-// nobody is conjured with a placeholder id that no session will ever match.
+// No "create Usuario" input: Usuarios are created by accepting an invitation.
 
 /**
- * A rol and the Diócesis/Localidad it carries, chosen together — ADR 0018. The
- * one copy of the pairing for input: required for the two rols that load
- * records, dropped for the two that configure.
+ * A rol and its Diócesis/Localidad, chosen together (ADR 0018): required for a
+ * loading rol, dropped for a configuring one.
  */
 export function conDiocesisSegunRol<
   S extends z.ZodType<{ rol: Role; diocesisLocalidadId?: string }>,

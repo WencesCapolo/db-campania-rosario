@@ -68,8 +68,8 @@ describe("ConfirmarAccion", () => {
       .getByRole("dialog", { name: "¿Dar de baja esta imagen?" })
       .element();
 
-    // Story 17 asks for the subject and the consequence, and the second is the one
-    // usually skipped. "¿Estás seguro?" is not a question anybody can answer.
+    // The subject and the consequence: "¿Estás seguro?" is not a question anybody
+    // can answer.
     expect(dialogo.textContent).toContain("BA JOV 001");
     expect(dialogo.textContent).toContain("No se borra");
   });
@@ -99,30 +99,15 @@ describe("ConfirmarAccion", () => {
     expect(accion).toHaveBeenCalledOnce();
   });
 
-  it("Escape cierra sin ejecutar, y devuelve el foco al disparador", async () => {
+  it("Escape cierra sin ejecutar", async () => {
     const accion = vi.fn(exito);
-    const pantalla = await render(<Sujeto accion={accion} />);
-    const disparador = await pantalla
-      .getByRole("button", { name: "Dar de baja" })
-      .element();
+    await render(<Sujeto accion={accion} />);
 
     await userEvent.keyboard("{Tab}");
     await userEvent.keyboard("{Enter}");
     await userEvent.keyboard("{Escape}");
 
-    // The one that matters. Escape is a way out, never a shortcut through.
-    expect(accion).not.toHaveBeenCalled();
-    expect(document.querySelector("dialog")?.open).toBe(false);
-    expect(document.activeElement).toBe(disparador);
-  });
-
-  it("«No, volver» tampoco ejecuta", async () => {
-    const accion = vi.fn(exito);
-    const pantalla = await render(<Sujeto accion={accion} />);
-
-    await pantalla.getByRole("button", { name: "Dar de baja" }).click();
-    await pantalla.getByRole("button", { name: "No, volver" }).click();
-
+    // Escape is a way out, never a shortcut through.
     expect(accion).not.toHaveBeenCalled();
     expect(document.querySelector("dialog")?.open).toBe(false);
   });

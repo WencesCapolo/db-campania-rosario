@@ -11,7 +11,7 @@ import { useId } from "react";
  * error rendered in a red paragraph somewhere below is never announced at all.
  * Here `useId` binds all four, so a caller cannot ship the broken version.
  *
- * The error sits under the field that caused it — story 14 — in Spanish, and is
+ * The error sits under the field that caused it, in Spanish, and is
  * announced through `role="alert"` rather than by hoping somebody is looking at
  * the right part of the page.
  *

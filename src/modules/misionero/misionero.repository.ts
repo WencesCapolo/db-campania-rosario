@@ -32,10 +32,7 @@ import {
 } from "./matrimonio.repository";
 import type { TipoDeTenedor } from "./matrimonio.types";
 
-/**
- * A Misionero always travels with its territory resolved — Provincia and
- * Región are derived by traversal, so every read joins them in.
- */
+/** Every read joins the territory: Provincia and Región are derived. */
 export interface MisioneroConTerritorio {
   misionero: MisioneroRow;
   diocesis: DiocesisLocalidadRow;
@@ -43,25 +40,14 @@ export interface MisioneroConTerritorio {
 }
 
 /**
- * Whether a read includes Misioneros given de baja.
- *
- * Excluded by default: user story 12 is precisely "they stop appearing in my
- * active lists". History is the exception, and it does not come through this
- * repository — `AsignacionRepository` joins `misionero` without the filter, so a
- * Misionero who has left the Campaña keeps resolving by name inside every period
- * they held (user story 15).
+ * Bajas are excluded by default. History does not come through here:
+ * `AsignacionRepository` joins `misionero` unfiltered, so names keep resolving.
  */
 export interface OpcionesDeLectura {
   incluirBajas?: boolean;
 }
 
-/**
- * One row of the collapsed listado: a person, or a household.
- *
- * The discriminator is the row's own, not something a screen infers from which
- * field happens to be filled. Both kinds arrive fully hydrated, because a caller
- * that has to fetch the other half is a caller that will forget to.
- */
+/** One row of the collapsed listado: a person, or a household, fully hydrated. */
 export type FilaDeRoster =
   | { tipo: "persona"; persona: MisioneroConTerritorio }
   | { tipo: "matrimonio"; matrimonio: MatrimonioConEsposos };
@@ -102,39 +88,18 @@ const TOTAL = sql<number>`cast(count(*) as int)`;
 
 // ── El listado colapsado ──────────────────────────────────────────────────────
 //
-// `/misionero` lists **individuals who are not in an active Matrimonio, plus
-// Matrimonios** — one ordered list of two kinds of Tenedor (ADR 0010).
-//
-// It is a `UNION ALL` in SQL and not two reads merged in the service, and that
-// is forced rather than tidy: ADR 0008 requires the paginador's total to be an
-// aggregate over the same predicate as the rows, and a merge in the application
-// can only count what it has already fetched — which is the bug ADR 0007 was
-// written about, reappearing one layer down.
-//
-// The two legs share one predicate builder, `condicionDeRoster`, for the same
-// reason `condicionDeListado` used to bind the rows and their count: a total
-// from a wider predicate offers pages that come back empty, and the person
-// reading it concludes the records disappeared.
+// Individuals not in an active Matrimonio, plus Matrimonios (ADR 0010). A
+// `UNION ALL` in SQL, so the paginador's total is an aggregate over the same
+// predicate as the rows (ADR 0008).
 
 const conyugeA = alias(misionero, "conyuge_a");
 const conyugeB = alias(misionero, "conyuge_b");
 const diocesisDelMatrimonio = alias(diocesisLocalidad, "diocesis_matrimonio");
 
 /**
- * "This person is nobody's spouse right now."
- *
- * The individual leg's whole reason to exist. A Misionero in an active
- * Matrimonio is never a holder on their own, so they must not appear here: if
- * they did, the couple would become a third row beside the two it replaces, and
- * they would be selectable alone in every picker built from this list.
- *
- * Given de baja does not match. A marriage that has ended hands the two spouses
- * back their individual lives with no code doing it on purpose — this clause
- * simply stops excluding them.
- *
- * Exported because `AsignacionRepository` needs the *same* clause for the tenencia lists behind `?imagen=con|sin`, and a
- * second hand-written copy is how a filter comes to offer a row the listado does
- * not show.
+ * "This person is nobody's spouse right now": a Misionero in an active
+ * Matrimonio is never a Tenedor alone. A Matrimonio de baja does not match.
+ * Shared with `AsignacionRepository` so both lists agree.
  */
 export function sinMatrimonioActivo(persona: PgColumn): SQL {
   return sql`not exists (
@@ -145,12 +110,8 @@ export function sinMatrimonioActivo(persona: PgColumn): SQL {
 }
 
 /**
- * One predicate, two shapes — because the two legs read two different tables and
- * the same question has to be asked of both.
- *
- * A filter that reached one leg and not the other would silently return fewer
- * rows and no error, which is the failure mode ADR 0010 names as the price of
- * the polymorphic pointer.
+ * One predicate, two shapes: a filter that reached one leg and not the other
+ * would return fewer rows and no error (ADR 0010).
  */
 function condicionDeRoster(
   filtros: FiltrosTerritoriales & { q?: string },
@@ -170,10 +131,7 @@ function condicionDeRoster(
     sinMatrimonioActivo(misionero.id),
   ].filter((f) => f !== undefined);
 
-  // The couple's territory and Región both land on spouse A, who
-  // supplies them because the table has none of its own. The search is the one
-  // thing that reaches spouse B: "Benítez" has to find "Ana Álvarez y Juan
-  // Benítez", and nobody typing a surname knows which half was entered first.
+  // Territory and Región come from spouse A; the search also reaches spouse B.
   const matrimonios = [
     opts.incluirBajas ? undefined : isNull(matrimonio.bajaAt),
     filtros.diocesisLocalidadId
@@ -195,13 +153,8 @@ function condicionDeRoster(
 }
 
 /**
- * The union itself, projecting only what the list is ordered and grouped by.
- *
- * Deliberately narrow. Both legs have to project the *same* columns for the
- * union to typecheck at all, and a Misionero and a Matrimonio have almost
- * nothing in common beyond a name and a place — filling the difference with
- * nulls would make every consumer branch on the discriminator anyway. The rows
- * are hydrated afterwards, by primary key, in `findFiltrados`.
+ * The union, projecting only what the list is ordered by; rows are hydrated
+ * afterwards by primary key in `findFiltrados`.
  */
 function roster(
   filtros: FiltrosTerritoriales & { q?: string },
@@ -231,16 +184,13 @@ function roster(
       id: matrimonio.id,
       apellido: conyugeA.apellido,
       nombre: conyugeA.nombre,
-      // The couple's own Estado, not a spouse's. That is what the column on
-      // `matrimonio` is for, and a household can be inactive while neither
-      // person has left the Campaña.
+      // The couple's own Estado, not a spouse's.
       estado: matrimonio.estado,
       region: diocesisDelMatrimonio.region,
     })
     .from(matrimonio)
     .innerJoin(conyugeA, eq(conyugeA.id, matrimonio.misioneroAId))
-    // Spouse B is joined for the search and for nothing else. Dropping this join
-    // would not fail: it would quietly stop half the households being findable.
+    // Spouse B is joined only for the search; dropping it would fail silently.
     .innerJoin(conyugeB, eq(conyugeB.id, matrimonio.misioneroBId))
     .innerJoin(
       diocesisDelMatrimonio,
@@ -252,30 +202,11 @@ function roster(
 }
 
 /**
- * `apellido, nombre, id` — and the `id` is the part that needs saying out loud.
- *
- * ADR 0008: an `order by` that can tie needs a unique tiebreaker before it gets
- * an `offset`, or a row appears on two pages and another on none. Neither
- * apellido nor nombre is unique, so `id` is appended — and here that `id` spans
- * two tables' primary keys, a Misionero's and a Matrimonio's.
- *
- * That is safe because both are `crypto.randomUUID()` v4 values in one text
- * column: a collision across the two tables is the same collision a single table
- * already tolerates, and the tiebreaker only needs to be *stable*, never
- * meaningful. Ordering by it says nothing about which row is older.
- *
- * Bare identifiers, not `misionero.apellido`: in a set operation the `order by`
- * names the union's output columns, which belong to neither leg's table.
+ * `id` is the unique tiebreaker ADR 0008 asks for; it spans two tables' UUIDs,
+ * which only needs to be stable. Bare identifiers: they name the union's columns.
  */
 const ORDEN_DEL_ROSTER = sql`apellido asc, nombre asc, id asc`;
 
-/**
- * MisioneroRepository
- *
- * Responsibility: raw database access for the `misionero` table.
- * No business logic. No permission checks. Excludes records given de baja by
- * default.
- */
 export class MisioneroRepository {
   // ── Reads ──────────────────────────────────────────────────────────────────
 
@@ -306,11 +237,7 @@ export class MisioneroRepository {
 
   // ── Writes ─────────────────────────────────────────────────────────────────
 
-  /**
-   * Several at once, inside a transaction somebody else opened — a planilla
-   * (ADR 0017). The ids come in with the rows, so the caller can point an
-   * Asignación at them without reading back what it just wrote.
-   */
+  /** Several at once, inside a planilla's transaction (ADR 0017); ids come with the rows. */
   static async insertarVariosEn(
     tx: Transaccion,
     filas: (NewMisioneroRow & { id: string })[]
@@ -374,13 +301,7 @@ export class MisioneroRepository {
     return actualizado;
   }
 
-  /**
-   * Baja lógica — user stories 12 and 15. There is no `delete`: destroying a
-   * Misionero would destroy the record of what they were responsible for, which is
-   * exactly the history this issue exists to keep.
-   *
-   * `undefined` means they were already de baja.
-   */
+  /** Baja lógica; history must keep resolving. `undefined`: already de baja. */
   static async darDeBaja(id: string): Promise<MisioneroRow | undefined> {
     const [row] = await conexion()
       .update(misionero)
@@ -401,21 +322,11 @@ export class MisioneroRepository {
 
   // ── El listado ─────────────────────────────────────────────────────────────
   //
-  // Rows and total count **Tenedores, and a couple is one**: a total that counted
-  // two people per household would say 47 and the list behind it would show 45.
-  // That is why `contarFiltrados` aggregates over the same union the rows come
-  // from, rather than over `misionero` directly.
+  // Rows and total count Tenedores, and a couple is one.
 
   /**
-   * The collapsed listado: individuals who are nobody's spouse, plus households,
-   * in one order and one page.
-   *
-   * Two steps rather than one, on purpose. The union decides *which* Tenedores
-   * and in what order — that is where the filters, the search and the `offset`
-   * all live. The second step fetches the twenty rows it named, by
-   * primary key. Widening the union to carry every column of both kinds would
-   * have meant padding each leg with the other's nulls, and a Misionero and a
-   * Matrimonio have almost nothing in common to unify.
+   * The union picks which Tenedores and in what order; a second step hydrates
+   * the rows it named, by primary key.
    */
   static async findFiltrados(
     filtros: FiltrosTerritoriales & { q?: string },
@@ -457,14 +368,7 @@ export class MisioneroRepository {
     });
   }
 
-  /**
-   * How many the listado has, for the paginador — the same predicate as
-   * `findFiltrados`, which is why both build it from `roster`.
-   *
-   * `contarTotal` above cannot answer this: it takes the territorial filters
-   * only, so with a name search on it would count everybody and the control would
-   * offer pages that do not exist.
-   */
+  /** For the paginador: the same `roster` as `findFiltrados`. */
   static async contarFiltrados(
     filtros: FiltrosTerritoriales & { q?: string },
     opts: OpcionesDeLectura = {}

@@ -14,17 +14,7 @@ import { fechaDeConsagracionSchema } from "@/lib/consagracion";
 
 // ── Labels ────────────────────────────────────────────────────────────────────
 
-/**
- * How each kind of centro is written on screen.
- *
- * Here rather than in a page, because two screens need it: the detail page had
- * its own copy and the creation form would have been the second. A label table
- * duplicated per screen is how "Ermita" becomes "ermita" on one of them.
- *
- * Typed as a total `Record`, so adding a value to `centroTipoEnum` without a
- * Spanish label for it fails the typecheck rather than rendering the enum's raw
- * value at somebody.
- */
+/** A total `Record`, so a `centroTipoEnum` value without a label fails the typecheck. */
 export const CENTRO_LABELS: Record<CentroTipo, string> = {
   santuario: "Santuario",
   ermita: "Ermita",
@@ -46,11 +36,7 @@ export interface MisioneroDTO {
   diocesisLocalidad: DiocesisLocalidadDTO;
   provincia: string;
   region: Region;
-  /**
-   * Given de baja — they have left the Campaña. Excluded from every list by
-   * default and still resolving by name inside historical Asignaciones, which is
-   * the whole reason the row is never destroyed (user story 15).
-   */
+  /** Given de baja: out of every list by default, still named in history. */
   deBaja: boolean;
   centroTipo: CentroTipo | null;
   centroNombre: string | null;
@@ -65,15 +51,7 @@ export interface MisioneroDTO {
 
 // ── Inputs ────────────────────────────────────────────────────────────────────
 
-/**
- * The two halves of a person's name, each complaining about itself.
- *
- * A factory rather than one schema reused twice, because the message is shown
- * *under the field* — story 14 — and "El nombre es obligatorio." beneath the
- * Apellido box is a message about the wrong box. `.describe("apellido")` looks
- * like it fixes that and does not: it annotates the schema without touching what
- * Zod says when it refuses.
- */
+/** A factory, so each half of the name has its own message under its own field. */
 const nombrePersona = (campo: string) =>
   z
     .string()
@@ -94,10 +72,7 @@ export const whatsappOpcional = z
   .max(40, "El WhatsApp no puede superar los 40 caracteres.")
   .nullish();
 
-/**
- * Optional, and normalised the way the Invitación's is, so "Ana@X.com " and
- * "ana@x.com" are one address. An empty box arrives as null, never as "".
- */
+/** Optional and normalised like the Invitación's; an empty box arrives as null. */
 export const emailOpcional = z
   .string()
   .trim()
@@ -128,11 +103,7 @@ export const updateMisioneroSchema = z.object({
   centroTipo: z.enum(centroTipoEnum.enumValues).nullish(),
   centroNombre: z.string().trim().max(200).nullish(),
   fechaConsagracion: fechaDeConsagracionSchema,
-  // There is deliberately no `peregrinaId` here any more. Charge used to be a
-  // pointer this input overwrote, which is exactly how the previous holder
-  // disappeared. It is an Asignación now — see `AsignacionService.asignar`,
-  // `entregar` and `devolver`. Leaving this field would be a second, unguarded
-  // way to change charge, and the one that skips the invariant.
+  // No `peregrinaId`: charge changes only through `AsignacionService`.
 });
 
 export const addResumenAnualSchema = z.object({
@@ -144,13 +115,8 @@ export const addResumenAnualSchema = z.object({
 // ── Filtros ───────────────────────────────────────────────────────────────────
 
 /**
- * What can be asked of a list of people: where they are, and their name.
- *
- * The territorial half is the shared schema, so `?diocesisLocalidadId=` means the
- * same thing here, on the Peregrina list and on the tablero. Estado, Modalidad
- * and Tipo are deliberately absent — they are properties of an image, and a
- * "Misioneros de Modalidad Jóvenes" filter would be inventing a relationship the
- * Campaña does not record.
+ * Where they are, and their name. Estado, Modalidad and Tipo are an image's,
+ * so they are absent.
  */
 export const filtrosDeMisioneroSchema = filtrosTerritorialesSchema.extend({
   q: z.string().trim().min(1).max(80).optional(),

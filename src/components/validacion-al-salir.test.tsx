@@ -10,9 +10,9 @@ import { useValidacionAlSalir } from "@/lib/validacion-al-salir";
 import { createMisioneroSchema } from "@/modules/misionero/misionero.types";
 
 /**
- * Avisar al salir del campo — story 15, asserted as behaviour.
+ * Avisar al salir del campo, asserted as behaviour.
  *
- * The story is about *timing*, so the test is about timing too: what is on screen
+ * It is about *timing*, so the test is about timing too: what is on screen
  * before the field is left, what is on screen after, and what happens to it when
  * the value changes underneath. None of that is observable below the browser,
  * which is why it is here and not in the node project.
@@ -84,7 +84,7 @@ describe("la validación al salir del campo", () => {
   it("avisa en el campo, en castellano, al salir de él", async () => {
     const pantalla = await render(<FormularioDePrueba />);
 
-    // Tab out of an untouched required field: the moment story 15 is about.
+    // Tab out of an untouched required field: the moment this is about.
     await userEvent.click(pantalla.getByRole("textbox", { name: "Nombre" }));
     await userEvent.tab();
 

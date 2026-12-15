@@ -20,17 +20,8 @@ import GenerarCodigo from "./GenerarCodigo";
 import { EditarPeregrina } from "./EditarPeregrinaForm";
 
 /**
- * Una Peregrina, en una pantalla.
- *
- * The parent the historial page never had: it existed at
- * /peregrina/[id]/historial with nothing above it, so nothing could link to a
- * Peregrina — only to its history.
- *
- * This page answers the question somebody actually arrives with, which is where
- * the image is, and puts the chain of custody one link away rather than in front
- * of them. Reads are not wrapped in a try: a refusal belongs to the (dashboard)
- * error boundary, and a Peregrina somebody may not see rendering as "no existe"
- * would be a different lie from the one issue #2 refused to tell.
+ * Una Peregrina: dónde está, y la cadena de custodia a un link. Las lecturas no van
+ * en un try: una negativa es del error boundary de (dashboard).
  */
 
 export const dynamic = "force-dynamic";
@@ -122,7 +113,7 @@ export default async function PeregrinaPage({
               // The open Asignación stays open on purpose when an image is
               // marked extraviada: the last holder is the only lead anybody
               // has, and hiding it deletes the answer to the question this
-              // screen exists to answer — user story 6.
+              // screen exists to answer.
               <Mensaje tono="alerta">
                 <p>
                   La imagen está registrada como extraviada. Éstas son las

@@ -7,8 +7,7 @@ import Boton from "@/components/Boton";
 import Mensaje from "@/components/Mensaje";
 
 /**
- * Revoking a pending invitation — user story 14: a mistake must not become an
- * account.
+ * Revoking a pending invitation: a mistake must not become an account.
  *
  * No confirmation step, and that is a judgement rather than an omission: nothing
  * is lost by revoking — the same person can be invited again — and an extra

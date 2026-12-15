@@ -106,8 +106,7 @@ Falta para dar accesos: la lista de los ~53 Gmail, uno por Diócesis/Localidad (
 
 ## Open questions
 
-- What is the threshold for a Peregrina having "not changed hands recently"? Still unanswered. The tablero no longer shows estancadas (it shows distribuciones only, since 2026-10-07), so nothing on screen depends on the answer yet; `AsignacionService.listarEstancadas` takes the threshold as a parameter for whichever screen asks it next.
-- When a Peregrina and the Misionero holding it are in different Diócesis, whose territory should the assignment flow offer? Issue 3 checks both ends and refuses the mismatch for a scoped Actor, which is the safe reading, but nobody has said whether an inter-diocesan hand-off is a real thing the Campaña does.
+- What is the threshold for a Peregrina having "not changed hands recently"? Still unanswered. The tablero no longer shows estancadas (it shows distribuciones only, since 2026-10-07), so nothing on screen depends on the answer yet; `AsignacionRepository.findPeregrinasEstancadas` takes the threshold as a parameter for whichever screen asks it next.
 
 ### What issue 3 left for issue 4 — closed
 

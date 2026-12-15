@@ -22,7 +22,7 @@ export interface PersonaDeTenedorDTO {
   apellido: string;
   /**
    * Se fue de la Campaña. Sigue resolviendo por nombre dentro de cada
-   * Asignación que tuvo — user story 15, y la razón de que nada se destruya.
+   * Asignación que tuvo, y por eso nada se destruye.
    */
   deBaja: boolean;
 }

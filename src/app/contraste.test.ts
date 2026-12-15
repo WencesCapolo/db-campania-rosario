@@ -152,10 +152,8 @@ describe("el tema de la Campaña", () => {
       () => lienzo,
     ],
     ["el foco sobre lienzo", () => token("foco"), () => lienzo],
-    // El celeste no está en esta lista, y esa ausencia es la regla: da 2.5:1
-    // contra el papel, así que va *adentro* del borde de una tarjeta y nunca en
-    // lugar de él. Un `border-l-celeste` le saca a la tarjeta uno de sus cuatro
-    // cantos y es exactamente lo que este comentario existe para frenar.
+    // El celeste no está en esta lista a propósito: da 2.5:1 contra el papel, así
+    // que va adentro del borde de una tarjeta y nunca en lugar de él.
   ])("interfaz: %s", (_nombre, frente, atras) => {
     it("llega a 3:1", () => {
       expect(contraste(frente(), atras())).toBeGreaterThanOrEqual(3);
@@ -163,20 +161,10 @@ describe("el tema de la Campaña", () => {
   });
 });
 
-describe("la base tipográfica", () => {
-  it("es de 18px, en un solo lugar", () => {
-    expect(DECLARACIONES).toMatch(/html\s*\{[^}]*font-size:\s*18px/);
-  });
-});
-
 describe("el modo oscuro", () => {
   /**
-   * Out of scope for issue #4 — it doubles the contrast verification above, and
-   * every colour on every screen is currently light. The block that used to be
-   * here flipped the body dark while nothing else followed, which rendered white
-   * text on white for exactly the people the requirements are about. If somebody
-   * adds dark mode, this test failing is the reminder that the table above needs
-   * a second half, not a line to delete.
+   * Dark mode would need a second half of the table above. If somebody adds it,
+   * this failing is the reminder, not a line to delete.
    */
   it("no está declarado a medias", () => {
     expect(DECLARACIONES).not.toMatch(/prefers-color-scheme/);

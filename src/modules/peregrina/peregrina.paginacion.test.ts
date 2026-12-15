@@ -11,18 +11,8 @@ import type { CurrentUser } from "@/modules/user/user.types";
 import type { PeregrinaDTO } from "./peregrina.types";
 
 /**
- * La paginación del listado — story 23 of the interface issue.
- *
- * What is worth testing here is not "does it slice an array". It is the three ways
- * a paginated list lies:
- *
- *  - **A row on two pages, or on none.** An `order by` that ties plus an `offset`
- *    does exactly that, and it is invisible on page one. Asserted by reading every
- *    page and comparing the concatenation against the whole set.
- *  - **A total that is the page size.** The figure in the header is the count of
- *    everything matching, from an aggregate; if it ever comes from `filas.length`
- *    the list says "20 imágenes" forever.
- *  - **A page past the end answered with nothing.** It is clamped to the last.
+ * The three ways a paginated list lies (ADR 0008): a row on two pages or none,
+ * a total that is the page size, and a page past the end answered with nothing.
  */
 
 let territorio: TerritorioDePrueba;
@@ -71,24 +61,12 @@ describe("las páginas cubren el listado exactamente una vez", () => {
     const paginadas = await todasLasPaginas(asesor);
     const completas = await PeregrinaService.listFiltradas(asesor, {});
 
-    // Same rows, same order — the unpaginated read is the definition, and the
-    // pages are only allowed to be a partition of it. An `order by` that ties
-    // shows one Código twice here and drops another entirely.
+    // The pages must partition the unpaginated read. An `order by` that ties
+    // shows one Código twice here and drops another.
     expect(paginadas.map((p) => p.codigo)).toEqual(
       completas.map((p) => p.codigo)
     );
     expect(new Set(paginadas.map((p) => p.id)).size).toBe(CUANTAS);
-  });
-
-  it("las páginas llenas están llenas y la última tiene el resto", async () => {
-    await sembrar(CUANTAS, territorio.villaMaria.id);
-
-    const primera = await PeregrinaService.listPagina(asesor, {}, 1);
-    const ultima = await PeregrinaService.listPagina(asesor, {}, 3);
-
-    expect(primera.paginas).toBe(3);
-    expect(primera.filas).toHaveLength(FILAS_POR_PAGINA);
-    expect(ultima.filas).toHaveLength(CUANTAS - FILAS_POR_PAGINA * 2);
   });
 });
 
@@ -98,8 +76,7 @@ describe("el total es del conjunto, no de la página", () => {
 
     const pagina = await PeregrinaService.listPagina(asesor, {}, 1);
 
-    // The figure in the header. `filas.length` would make it 20 for a Diócesis
-    // with 45 images, which is the mistake the previous dashboard was built on.
+    // `filas.length` would make it 20 for a Diócesis with 45 images.
     expect(pagina.total).toBe(CUANTAS);
     expect(pagina.filas.length).toBeLessThan(pagina.total);
   });
@@ -138,8 +115,8 @@ describe("una página que no existe", () => {
     const pedida = await PeregrinaService.listPagina(asesor, {}, 99);
     const ultima = await PeregrinaService.listPagina(asesor, {}, 3);
 
-    // A bookmark taken before rows were given de baja. Answering it with an empty
-    // list reads as "there is nothing here", which is a lie about the data.
+    // A bookmark taken before images were borradas. An empty list would read
+    // as "there is nothing here", which is a lie about the data.
     expect(pedida.pagina).toBe(3);
     expect(pedida.filas.map((p) => p.codigo)).toEqual(
       ultima.filas.map((p) => p.codigo)

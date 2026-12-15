@@ -1,12 +1,8 @@
 import type { ActionResult } from "./action-result";
 
 /**
- * Typed domain errors, and the one place they become responses.
- *
- * A service throws. A router calls `aResultado`. Nothing in between decides how
- * a failure is worded or which shape it takes, which is the point: an
- * authorization refusal and a mistyped año must not arrive at the UI looking
- * identical, and they did before this file existed.
+ * Typed domain errors, and the one place they become responses: a service
+ * throws, a router calls `aResultado`.
  */
 
 export type CodigoDeError =
@@ -18,10 +14,7 @@ export type CodigoDeError =
 export class ErrorDeDominio extends Error {
   readonly codigo: CodigoDeError;
 
-  /**
-   * The message shown to the Usuario. Spanish, always — this is not an internal
-   * string that a translation layer picks up later. There is no such layer.
-   */
+  /** The message shown to the Usuario, in Spanish: there is no translation layer. */
   readonly mensaje: string;
 
   constructor(codigo: CodigoDeError, mensaje: string) {
@@ -32,13 +25,7 @@ export class ErrorDeDominio extends Error {
   }
 }
 
-/**
- * The Actor may not do this.
- *
- * Every construction of this error is logged by the caller that raises it — see
- * `registrarDenegacion`. A refusal nobody can find in a log is a
- * misconfiguration nobody can diagnose.
- */
+/** The Actor may not do this. The caller that raises it logs it with `registrarDenegacion`. */
 export class NoAutorizadoError extends ErrorDeDominio {
   constructor(mensaje: string = SIN_PERMISOS) {
     super("no_autorizado", mensaje);
@@ -65,9 +52,7 @@ export class ConflictoError extends ErrorDeDominio {
 }
 
 // ── Mensajes ──────────────────────────────────────────────────────────────────
-// Kept together so the wording is consistent wherever a refusal surfaces. These
-// are read by people entering records by hand: they say what the boundary is,
-// and who can move it, rather than "forbidden".
+// They say what the boundary is and who can move it, rather than "forbidden".
 
 export const SIN_PERMISOS =
   "No tenés permisos para hacer esto. Si necesitás hacerlo, pedíselo a quien te dio el acceso.";
@@ -82,12 +67,8 @@ export const CUENTA_DADA_DE_BAJA =
 // ── La única traducción de error a respuesta ───────────────────────────────────
 
 /**
- * Runs a service call and maps whatever it throws onto an `ActionResult`.
- *
- * Routers wrap every delegation in this. A domain error becomes its own Spanish
- * message and its `codigo`; anything else is a bug, so it is logged in full and
- * reported as a generic failure rather than leaking a stack trace or a database
- * message into the UI.
+ * Maps whatever a service call throws onto an `ActionResult`. Anything that is
+ * not a domain error is a bug: logged in full, reported as a generic failure.
  */
 export async function aResultado<T>(
   operacion: () => Promise<T>

@@ -39,87 +39,9 @@ import {
 } from "@/lib/validacion-al-salir";
 
 /**
- * Cargar un Misionero.
- *
- * This form did not exist. `MisioneroService.create` was written in issue #1,
- * tested, and reachable from nothing — so a Misionero could not be created
- * through the application at all, and the only way to get one in was a SQL
- * insert. Everything downstream of it was therefore unreachable too: with no
- * Misioneros there is nobody to hand an image to, which made the assignment flow
- * a screen whose first picker was always empty.
- *
- * One page rather than the stepped flow the assignment uses, and that is a
- * judgement about which kind of screen this is. A stepped flow earns its extra
- * taps when each step is a *decision* — who, then which image, then confirm. This
- * is transcription: somebody has a name and a phone number in front of them and
- * is typing them in. Paginating that adds three taps and hides the fields
- * somebody wants to check against their sheet of paper before saving.
- *
- * What it does borrow from a stepped flow is the split between what is required
- * and what is not. Four of the seven fields are optional, and a form that mixes
- * them at random reads as seven obligations; they are in their own fieldset,
- * under a legend that says so.
- *
- * "Guardar y agregar otro" keeps the territory and clears the person, because
- * these arrive a parish at a time, and moves focus back to Nombre — otherwise
- * the caret is left on a button halfway down a phone screen and the next name
- * gets typed nowhere.
- *
- * **La imagen que ya se llevó.** Casi nadie carga a un Misionero en abstracto: lo
- * carga porque le entregó una Peregrina, y hasta ahora eso eran dos pantallas —
- * ésta, y después el flujo de Asignación, donde había que volver a buscar por
- * apellido a la persona recién tipeada. El último fieldset lo hace acá, con tres
- * respuestas: ninguna por ahora, una imagen ya registrada, o una nueva. La tercera
- * es el alta de Peregrinas entera —los mismos `CamposDePeregrina` que el listado,
- * con número o con numeración anterior— y usa el mismo territorio que se eligió
- * para la persona, que es el caso real: la imagen se registra donde vive quien la
- * tiene.
- *
- * Las tres operaciones siguen siendo tres llamadas y en ese orden — crear la
- * persona, crear la imagen si hace falta, `asignar` — porque la carga de una
- * Peregrina *es* la de una Peregrina y el cambio de tenencia pasa por el único
- * lugar donde puede pasar, `AsignacionService.asignar`. No hay transacción que las
- * abarque, así que la falla parcial se dice en voz alta en lugar de deshacerse: si
- * la persona quedó cargada y la entrega no, el mensaje lo nombra y el formulario
- * no navega, porque perder de vista que la persona ya existe es cómo alguien la
- * carga dos veces.
- *
- * El picker ofrece sólo las libres. Una imagen que está en otra casa no se entrega
- * desde acá: eso cierra el período de otra persona, es `entregar`, y el flujo de
- * Asignación tiene una pantalla que dice quién la tiene antes de pedir que se
- * confirme.
- *
- * `enListado` es este mismo formulario arriba de la tabla de `/misionero`, y ahí
- * hay un botón en lugar de dos: guardar *es* «guardar y agregar otro», más un
- * `router.refresh()` que vuelve a leer la tabla del servidor, así que la fila
- * recién cargada aparece abajo sin que nadie la busque. Es la misma decisión que
- * el alta de Peregrinas, por la misma razón: estos registros se tipean de a lotes
- * y la confirmación que se quiere es ver aparecer la fila. `/misionero/new` sigue
- * existiendo porque el flujo de Asignación manda ahí cuando la persona no estáf
- * cargada todavía, y ahí sí navegar a la ficha es lo que sigue.
- *
- * **El matrimonio.** Una Peregrina está muchas veces a cargo de un matrimonio, y
- * hasta ahora eso eran dos personas cargadas por separado con la imagen anotada
- * abajo de la que se tipeó primero (ADR 0010). La primera pregunta del formulario
- * es entonces si es una persona o un matrimonio: si es un matrimonio cada uno
- * tiene su Nombre, su Apellido, su Teléfono, su Email y su Fecha de consagración, y el
- * territorio y el Centro se escriben una sola vez porque son de la casa. El
- * teléfono no lo es: se llama a una persona, y el segundo número es justamente el
- * que se marca cuando la primera no atiende. El primer par **es** el cónyuge A, que es el que
- * ordena la fila en el listado, así que quien tipea decide cómo se archiva el
- * matrimonio; el formulario lo dice con esas palabras.
- *
- * Las dos ramas validan al salir del campo contra el esquema que parsea el router
- * —`createMisioneroSchema` una, `createMatrimonioSchema` la otra— y nunca contra
- * una segunda copia de la regla escrita para el cliente (ADR 0008). Son dos hooks
- * porque son dos esquemas, los dos se llaman siempre, y `validador` elige cuál
- * contesta: el único lugar del archivo donde el nombre del campo deja de ser un
- * literal es esa función.
- *
- * El alta del matrimonio sí es una transacción — dos Misioneros y el matrimonio
- * en un solo `createMatrimonioAction`, porque medio matrimonio no es nada. Lo que
- * sigue siendo tres llamadas es la imagen, igual que antes, y la falla parcial se
- * dice en voz alta nombrando **al matrimonio** y no a uno de los dos.
+ * Cargar un Misionero o un Matrimonio, y opcionalmente la imagen que se lleva.
+ * Una página y no pasos: es transcripción. Persona, imagen y `asignar` son tres
+ * llamadas sin transacción común, así que una falla parcial se dice en voz alta.
  */
 
 const CENTROS = CENTRO_TIPOS.map((t) => ({
@@ -151,16 +73,8 @@ const QUIEN = [
 ];
 
 /**
- * La validación al salir, con el nombre del campo como texto.
- *
- * El formulario es uno y los esquemas son dos: la rama de la persona valida
- * contra `createMisioneroSchema` y la del matrimonio contra
- * `createMatrimonioSchema`, que llama a las mismas cosas `nombreA`/`nombreB`. Los
- * dos hooks se llaman siempre —son hooks— y `envolver` es el único punto donde el
- * tipo de la clave se afloja a `string`, para que el resto del archivo escriba el
- * nombre del campo una vez en lugar de duplicar cada `Campo` por rama. Un nombre
- * que el esquema no describe valida como válido, que es lo que
- * `useValidacionAlSalir` ya hace, y el router parsea el objeto entero igual.
+ * La validación al salir con el nombre del campo como `string`: un formulario,
+ * dos esquemas, y `envolver` es el único lugar donde el tipo de la clave se afloja.
  */
 interface Validador {
   error: (campo: string) => string | undefined;
@@ -179,13 +93,7 @@ function envolver<T>(v: ValidacionAlSalir<T>): Validador {
   };
 }
 
-/**
- * Un Nombre y un Apellido, que son un par y se repiten cuando hay dos personas.
- *
- * Componente y no JSX repetido dos veces: los dos pares son el mismo control con
- * otro nombre de campo, y una segunda copia es donde uno de los dos se queda sin
- * `autoComplete` o sin su mensaje de error.
- */
+/** Un Nombre y un Apellido, que se repiten cuando hay dos personas. */
 function ParDeNombres({
   idNombre,
   deQuien,
@@ -199,11 +107,8 @@ function ParDeNombres({
 }: {
   idNombre?: string;
   /**
-   * De cuál de los dos, cuando son dos.
-   *
-   * Va en la etiqueta y no sólo en la leyenda del fieldset: una leyenda no forma
-   * parte del nombre accesible del campo, así que quien navega con lector de
-   * pantalla oiría «Nombre» dos veces seguidas y no sabría cuál está tocando.
+   * De cuál de los dos. Va en la etiqueta y no sólo en la leyenda: la leyenda no
+   * forma parte del nombre accesible, y un lector de pantalla diría «Nombre» dos veces.
    */
   deQuien?: string;
   campoNombre: string;
@@ -248,15 +153,7 @@ function ParDeNombres({
   );
 }
 
-/**
- * El teléfono de una de las dos personas de un matrimonio.
- *
- * Dos y no uno de la casa: el número existe para poder ubicar a alguien cuando
- * hay que buscar una imagen, y el segundo es justamente al que se llama cuando el
- * primero no atiende. Ninguno es obligatorio — el teléfono de un Misionero nunca
- * lo fue, y obligar a la primera mitad de un matrimonio a algo que esa misma
- * persona sola no debe sería una regla rara.
- */
+/** El teléfono es de cada persona, no de la casa: el segundo es a quien se llama cuando el primero no atiende. */
 function CampoDeTelefono({
   nombre = "Teléfono",
   campo,
@@ -293,11 +190,7 @@ function CampoDeTelefono({
   );
 }
 
-/**
- * El email de una persona, opcional. Va debajo del teléfono porque es la otra
- * forma de ubicarla, y en un matrimonio aparece dos veces por la misma razón que
- * el teléfono: es de cada uno.
- */
+/** El email de una persona, opcional; en un matrimonio, uno por cada uno. */
 function CampoDeEmail({
   campo,
   deQuien,
@@ -333,13 +226,7 @@ function CampoDeEmail({
   );
 }
 
-/**
- * La Fecha de consagración, que es de cada persona y no de la casa.
- *
- * Dos personas se consagran en dos días distintos, así que en un matrimonio este
- * campo aparece dos veces — y por eso está acá y no escrito dos veces adentro del
- * formulario. Era el Año de consagración hasta ADR 0013.
- */
+/** La Fecha de consagración, que es de cada persona y no de la casa. */
 function CampoDeFecha({
   campo,
   deQuien,
@@ -377,11 +264,7 @@ export default function CrearMisioneroForm({
 }: {
   /** Arriba de la tabla de `/misionero`: un botón, y refresca el listado. */
   enListado?: boolean;
-  /**
-   * Las imágenes que nadie tiene, para el picker del último fieldset. Vienen del
-   * servidor y no de un efecto: la pantalla ya es una lectura, y una lista que
-   * aparece medio segundo tarde es una lista que alguien no ve.
-   */
+  /** Las imágenes que nadie tiene. Del servidor y no de un efecto: una lista que aparece tarde es una que alguien no ve. */
   disponibles?: PeregrinaDTO[];
 }) {
   const router = useRouter();
@@ -415,13 +298,7 @@ export default function CrearMisioneroForm({
   const imagenNueva = useCamposDePeregrina();
 
   const [error, setError] = useState<string | null>(null);
-  /**
-   * Quién quedó cargado, y si eran dos.
-   *
-   * Los dos datos juntos y no sólo el nombre, porque el mensaje se conjuga: un
-   * matrimonio «quedó cargado» suena a que entró uno solo, que es exactamente la
-   * confusión que este cambio saca del sistema.
-   */
+  /** Quién quedó cargado, y si eran dos: el mensaje se conjuga en plural. */
   const [guardado, setGuardado] = useState<{
     nombre: string;
     matrimonio: boolean;
@@ -432,13 +309,8 @@ export default function CrearMisioneroForm({
   >(null);
   const formulario = useRef<HTMLFormElement>(null);
 
-  // Story 15: each field is checked as it is left, against the same schema the
-  // router parses — so the message somebody sees while their eyes are still on the
-  // field is the message the server would have given them after eight of them.
-  //
   // Dos hooks porque son dos esquemas, y los dos se llaman siempre: cambiar de
-  // rama no puede cambiar cuántos hooks corre el componente. `validador` es el que
-  // contesta, y es el de la rama que está a la vista.
+  // rama no puede cambiar cuántos hooks corre el componente.
   const validacionPersona = useValidacionAlSalir(createMisioneroSchema);
   const validacionMatrimonio = useValidacionAlSalir(createMatrimonioSchema);
 
@@ -455,14 +327,7 @@ export default function CrearMisioneroForm({
   const campoEmail = esMatrimonio ? "emailA" : "email";
   const campoFecha = esMatrimonio ? "fechaConsagracionA" : "fechaConsagracion";
 
-  /**
-   * La imagen, después de que la persona ya existe.
-   *
-   * Devuelve el Código cuando quedó entregada, o el mensaje de la negativa. La
-   * persona ya está cargada cuando esto corre: nada de lo que pase acá la borra,
-   * y por eso el error que devuelve se cuenta como «quedó a medias» y no como
-   * «falló el alta».
-   */
+  /** La imagen, cuando la persona ya existe: un error acá es «quedó a medias», no «falló el alta». */
   async function entregarImagen(
     tenedor: Tenedor,
     datosDeImagen: DatosParaAlta | null,
@@ -571,8 +436,6 @@ export default function CrearMisioneroForm({
         "misioneroA" in dato
           ? nombreDeTenedor({ tipo: "matrimonio", matrimonio: dato })
           : nombreDeTenedor({ tipo: "persona", persona: dato });
-      // Un matrimonio son dos personas y una fila: el mensaje lo conjuga en
-      // plural, porque «quedó cargado» sonaría a que entró uno solo.
       const quedoCargado =
         tenedor.tipo === "matrimonio" ? "quedaron cargados" : "quedó cargado";
 
@@ -604,9 +467,7 @@ export default function CrearMisioneroForm({
         return;
       }
 
-      // Keep the territory — the next person is almost always from the same
-      // Diócesis — and clear everything that belongs to this one. The centro
-      // stays too: a batch is usually one parish.
+      // Territory and centro stay: a batch is usually one parish.
       setGuardado({
         nombre: persona,
         matrimonio: tenedor.tipo === "matrimonio",
@@ -709,9 +570,6 @@ export default function CrearMisioneroForm({
               validador={validador}
             />
 
-            {/* El teléfono es de cada uno y no de la casa: se llama a una
-                persona, y el segundo número es el que se marca cuando la
-                primera no atiende. */}
             <CampoDeTelefono
               campo={campoTelefono}
               deQuien="la primera persona"
@@ -739,8 +597,6 @@ export default function CrearMisioneroForm({
               validador={validador}
             />
 
-            {/* La fecha es de cada uno: dos personas se consagran en dos días
-                distintos, y una sola casilla no podría guardar los dos. */}
             <CampoDeFecha
               campo={campoFecha}
               deQuien="la primera persona"
@@ -885,8 +741,7 @@ export default function CrearMisioneroForm({
           onBlur={(e) => validador.alSalir("centroNombre", e.target.value)}
         />
 
-        {/* En un matrimonio la fecha subió arriba, al lado de cada persona: son
-            dos, y acá abajo no habría manera de decir de cuál es. */}
+        {/* En un matrimonio la fecha va arriba, al lado de cada persona. */}
         {!esMatrimonio && (
           <CampoDeFecha
             campo={campoFecha}

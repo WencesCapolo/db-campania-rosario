@@ -22,12 +22,6 @@ export interface InvitacionDTO {
 
 // ── Inputs ────────────────────────────────────────────────────────────────────
 
-/**
- * The email is normalised here, at the boundary, rather than in the service:
- * an invitation is matched to an identity by email and nothing else, so
- * "Maria@Ejemplo.com " and "maria@ejemplo.com" have to be the same string
- * before either side of the comparison is stored.
- */
 /** Field by field, for the form's blur validation (ADR 0008). */
 export const camposDeInvitacionSchema = z.object({
   email: z

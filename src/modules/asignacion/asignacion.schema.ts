@@ -11,24 +11,17 @@ import { users } from "@/db/schema/users";
 import { misionero } from "@/modules/misionero/misionero.schema";
 import { matrimonio } from "@/modules/misionero/matrimonio.schema";
 import { peregrina } from "@/modules/peregrina/peregrina.schema";
-// ↑ One-way imports: asignacion → peregrina → misionero → territorio. Nothing
-//   imports asignacion back, which is what keeps the schema barrel acyclic.
+// ↑ One-way imports: asignacion → peregrina → misionero → territorio. The one
+//   exception is the misionero services reading AsignacionRepository for the
+//   baja guard; no schema imports asignacion back, which keeps the barrel acyclic.
 
 // ── Table ─────────────────────────────────────────────────────────────────────
 //
-// An Asignación is a *period*: one Misionero had charge of one Peregrina, from
-// `abiertaAt` until `cerradaAt`. An open one — no `cerradaAt` — is the tenencia
-// actual.
+// An Asignación is a *period*: one Tenedor had charge of one Peregrina, from
+// `abiertaAt` until `cerradaAt`. An open one is the tenencia actual.
 //
-// This replaces the single overwritten `misionero.peregrina_id` pointer, which
-// knew the fourth holder of an image and nothing about the first three. Handing
-// on closes one row and opens another, so the chain of custody accumulates.
-//
-// It carries no territory of its own, on purpose. A Peregrina is the thing that
-// lives somewhere, so every read filtered by territory joins through
-// `peregrina` — see `AsignacionRepository`. The consequence is deliberate: moving a Peregrina to
-// another Diócesis takes its whole history with it, because the chain of custody
-// belongs to the image and not to whoever happened to file the paperwork.
+// No territory of its own: reads filter through `peregrina`, so moving an image
+// takes its whole history with it.
 
 export const asignacion = pgTable(
   "asignacion",
@@ -42,19 +35,8 @@ export const asignacion = pgTable(
       .references(() => peregrina.id),
 
     /**
-     * The Tenedor, as two nullable columns with exactly one of them filled —
-     * ADR 0010. A period belongs to one Misionero *or* to one Matrimonio.
-     *
-     * `misioneroId` lost its `not null` here rather than gaining a supertype
-     * table above it. At the Campaña's scale the supertype bought no measurable
-     * speed, and what it would have bought instead was a denormalised label —
-     * a second copy of two people's names, waiting to drift.
-     *
-     * The price, named so nobody has to rediscover it: a read that joins the
-     * misionero leg and forgets the matrimonio leg returns **fewer rows and no
-     * error**. A couple's images just vanish from a list. That is why the
-     * matrimonio visibility suite exists — the failure mode is silence, and
-     * silence needs a test rather than a reviewer.
+     * The Tenedor: two nullable columns, exactly one filled (ADR 0010). A read
+     * that forgets the matrimonio leg returns fewer rows and no error.
      */
     misioneroId: text("misionero_id").references(() => misionero.id),
 
@@ -64,15 +46,12 @@ export const asignacion = pgTable(
       .notNull()
       .defaultNow(),
 
-    /** Null means open — this Misionero has the image right now. */
+    /** Null means open — this Tenedor has the image right now. */
     cerradaAt: timestamp("cerrada_at", { withTimezone: true }),
 
     /**
-     * Who registered the period — user story 5.
-     *
-     * A Buzón is shared by everybody who does one function (ADR 0016), so this
-     * resolves to a login, not to a person. No UI copy may imply individual
-     * accountability.
+     * Who registered the period: an account shared by a whole Diócesis/Localidad
+     * (ADR 0022), so no UI copy may imply individual accountability.
      */
     registradaPorId: text("registrada_por_id")
       .notNull()
@@ -81,17 +60,11 @@ export const asignacion = pgTable(
     /** Who registered the return or the hand-on. Null while the period is open. */
     cerradaPorId: text("cerrada_por_id").references(() => users.id),
 
-    // "entregada en la peregrinación diocesana" is the kind of context that is
-    // lost otherwise — user story 11. Two notes, because opening and closing are
-    // two different moments with two different things worth saying.
+    // Two notes: opening and closing are two moments with different things to say.
     notaApertura: text("nota_apertura"),
     notaCierre: text("nota_cierre"),
 
-    /**
-     * A correction is an edit, not a deletion — so the correction is itself
-     * visible rather than the record quietly becoming a different record. User
-     * story 17.
-     */
+    /** A correction is an edit, not a deletion, and is itself visible. */
     corregidaAt: timestamp("corregida_at", { withTimezone: true }),
     corregidaPorId: text("corregida_por_id").references(() => users.id),
 
@@ -106,61 +79,29 @@ export const asignacion = pgTable(
   },
   (t) => [
     /**
-     * The invariant: a Peregrina has **at most one open Asignación**.
-     *
-     * `AsignacionService` owns it, and this index means a concurrent
-     * double-assignment fails at the storage layer instead of racing. A test
-     * that only drives the service proves the service, not the constraint.
-     *
-     * Partial, on open rows only — a Peregrina accumulates as many closed
-     * Asignaciones as it has had holders.
-     *
-     * Note there is deliberately no matching constraint on the Misionero side: a
-     * Misionero may hold several Peregrinas at once (settled 2026-07-25), so that
-     * is a service rule if it ever becomes one, not a schema constraint.
+     * A Peregrina has at most one open Asignación: the storage-layer half of the
+     * service's invariant, so a concurrent double-assignment fails instead of racing.
      */
     uniqueIndex("asignacion_peregrina_abierta_key")
       .on(t.peregrinaId)
       .where(sql`${t.cerradaAt} is null`),
 
-    // Every read filtered by territory joins peregrina, including the ones that
-    // only want a count, so this one is load-bearing rather than speculative.
     index("asignacion_peregrina_idx").on(t.peregrinaId),
-    // "Every Peregrina this Misionero has ever had" — user story 7 — and the
-    // guard that refuses to give a Misionero de baja while one is open.
+    // A Misionero's historial, and the baja guard.
     index("asignacion_misionero_idx").on(t.misioneroId),
 
-    /*
-     * "Which images have not changed hands in six months" — issue #5's stalled
-     * card, which is a range scan over the opening dates of the *open* periods.
-     *
-     * Partial for the reason the unique index above is: this table grows without
-     * a ceiling — one row per pair of hands an image has passed through — while
-     * the open rows are a minority of it, and the question is only ever about
-     * those. Measured in `tablero.planes.test.ts`, which asserts this index by
-     * name against thirty thousand Asignaciones.
-     *
-     * A matching one on `misionero_id` was written and then removed: the
-     * anti-join behind "who has their hands free" is served by
-     * `asignacion_peregrina_abierta_key`, which is already partial on open rows,
-     * and the planner chose it over the new index every time.
-     */
+    // Estancadas: a range scan over open periods' opening dates. Measured by
+    // name in `tablero.planes.test.ts` (ADR 0007).
     index("asignacion_abiertas_por_fecha_idx")
       .on(t.abiertaAt)
       .where(sql`${t.cerradaAt} is null`),
 
-    // Every read that resolves a couple's periods, and the guard that refuses to
-    // end a Matrimonio while one is open.
+    // A couple's periods, and the guard on ending a Matrimonio.
     index("asignacion_matrimonio_idx").on(t.matrimonioId),
 
     /**
-     * Exactly one Tenedor. A period with neither is a period nobody had, and a
-     * period with both is two answers to "who has it".
-     *
-     * Note this is **not** the same constraint `peregrina` carries. There, all
-     * null is legal and means *libre* — see the note on that table. Writing the
-     * two as a matched pair is the mistake to avoid: `= 1` on peregrina would
-     * make an unassigned image unstorable.
+     * Exactly one Tenedor. Not the same as `peregrina`'s check, where all null is
+     * legal and means *libre*.
      */
     check(
       "asignacion_un_solo_tenedor",

@@ -30,29 +30,16 @@ import {
 import { acotarALaDiocesis, exigirDiocesis } from "@/lib/authorization/capacidades";
 import { AsignacionRepository } from "@/modules/asignacion/asignacion.repository";
 import { MatrimonioRepository } from "./matrimonio.repository";
-// ↑ A service reading another module's *repository* for a cross-entity guard.
-//   Only the repository, never the other service, so the two services stay free
-//   of a cycle — and the guard reads the Asignación table itself rather than the
-//   denormalised pointer, because a guard should consult the source of truth.
+// ↑ The guard reads the Asignación table itself, the source of truth, rather
+//   than the denormalised pointer.
 
 /**
- * MisioneroService
- *
- * Responsibility: business logic for misionero entities.
- *
- * Every method takes the Actor first — ADR 0001. A rol that loads records reads
- * and writes the Misioneros of its Diócesis/Localidad (ADR 0018). A Misionero
- * has no Modalidad, so that is the only bound.
+ * A rol that loads records reads and writes the Misioneros of its
+ * Diócesis/Localidad (ADR 0018); a Misionero has no Modalidad to bound.
  */
 export class MisioneroService {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
-  /**
-   * The row-to-DTO mapping moved to `misionero.mapper.ts` when the Matrimonio
-   * arrived: `MatrimonioService` renders two spouses, so the same mapping is now
-   * needed by two services in this module. Kept as a name here because every
-   * read below reads better with it.
-   */
   private static toDTO(row: MisioneroConTerritorio): MisioneroDTO {
     return mapearMisionero(row);
   }
@@ -84,9 +71,8 @@ export class MisioneroService {
   }
 
   /**
-   * The id of the active Matrimonio this Misionero belongs to, or null. The
-   * edit screen asks, because a spouse's territory and Centro are the couple's
-   * and are changed on the couple's page.
+   * The id of the active Matrimonio this Misionero belongs to, or null: a
+   * spouse's territory and Centro are changed on the couple's page.
    */
   static async matrimonioActivo(
     actor: CurrentUser,
@@ -98,17 +84,8 @@ export class MisioneroService {
   }
 
   /**
-   * The collapsed roster, filtered — territory plus a name search (stories 5 and
-   * 6 of the tablero, and the search issue #4 left owed).
-   *
-   * It answers in `TenedorDTO`, not `MisioneroDTO`, and that is the whole point
-   * of ADR 0010: `/misionero` lists **individuals who are nobody's spouse, plus
-   * households**. A Misionero in an active Matrimonio is not here, because they
-   * are not a holder on their own — the couple is, as one row. A search hits
-   * either spouse, so "Benítez" finds "Ana Álvarez y Juan Benítez".
-   *
-   * `search` above stays and still answers in people: it is a bare-string read
-   * called from the assignment flow, and it has not been collapsed yet.
+   * The collapsed roster: individuals who are nobody's spouse, plus households,
+   * as `TenedorDTO` (ADR 0010). A search hits either spouse.
    */
   static async listFiltrados(
     actor: CurrentUser,
@@ -121,13 +98,8 @@ export class MisioneroService {
   }
 
   /**
-   * The same roster, cut into pages — story 23 of the interface issue.
-   *
-   * Counted by an aggregate over the same predicate the rows come from, never by
-   * fetching them and taking the length — and over the *union*, so a couple
-   * counts once and the total matches the rows somebody can actually page
-   * through. The page is clamped against that total here, because this is the
-   * only layer that knows how many pages there are.
+   * The same roster in pages, counted over the union so a couple counts once;
+   * a page past the end is clamped (ADR 0008).
    */
   static async listPagina(
     actor: CurrentUser,
@@ -146,9 +118,6 @@ export class MisioneroService {
 
     return armarPagina(rows.map(MisioneroService.toTenedorDTO), total, actual);
   }
-
-  // `dashboardStats` is gone: the counts are `TableroService.resumen` now, so
-  // there is one aggregation path and one set of filters behind every figure.
 
   // ── Writes ─────────────────────────────────────────────────────────────────
 
@@ -188,9 +157,7 @@ export class MisioneroService {
       const operacion = "MisioneroService.update";
       const actual = await MisioneroService.exigirExistente(actor, id, operacion);
 
-      // A spouse's territory and Centro belong to the household (ADR 0010):
-      // changing them for one of the two would split the couple across two
-      // Diócesis. Those are corrected on the Matrimonio, which moves both.
+      // A spouse's territory and Centro belong to the household (ADR 0010).
       const tocaLaCasa =
         input.diocesisLocalidadId !== undefined ||
         input.centroTipo !== undefined ||
@@ -262,16 +229,8 @@ export class MisioneroService {
   }
 
   /**
-   * A Misionero has left the Campaña — user stories 12, 13, 14 and 15.
-   *
-   * They stop appearing in active lists and keep resolving by name inside every
-   * Asignación they ever held, which is why the row is never destroyed: deleting
-   * it would destroy the record of what they were responsible for, and that record
-   * is the entire point of this issue.
-   *
-   * **Refused while they still have a Peregrina**, and the refusal names it. The
-   * image is physically with them; closing the person out first is how images stop
-   * being anybody's problem and then stop being findable.
+   * A Misionero has left the Campaña. Never destroyed, so history keeps their
+   * name; **refused while they still have a Peregrina**, and the refusal names it.
    */
   static async darDeBaja(
     actor: CurrentUser,
@@ -311,15 +270,7 @@ export class MisioneroService {
 
   // ── Helpers privados ───────────────────────────────────────────────────────
 
-  /**
-   * Says which Peregrina is outstanding — user story 14 — so the refusal is a
-   * next step and not only a no.
-   *
-   * The guard reads every open Asignación of this Misionero, wherever the image
-   * is filed: an image can be moved to another Diócesis while this Misionero
-   * still physically holds it, and a guard that missed that would let the person
-   * be closed out with the image in their house.
-   */
+  /** Says which Peregrina is outstanding, so the refusal is a next step. */
   private static mensajeDePendientes(
     actual: MisioneroConTerritorio,
     pendientes: { peregrinaIdentificacion: string }[]

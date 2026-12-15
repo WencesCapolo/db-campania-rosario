@@ -18,10 +18,10 @@ import {
  * Las tres afirmaciones son mecánicas y no estéticas:
  *
  *  - **El valor está en el texto.** Si estuviera sólo en el largo de la barra,
- *    habría que estimarlo contra un eje — historia 22, y el eje ni existe.
+ *    habría que estimarlo contra un eje, y el eje ni existe.
  *  - **No hay leyenda.** La categoría está en la fila. Una leyenda es una tabla
  *    de búsqueda entre siete colores y siete nombres, y para uno de cada doce
- *    varones algunos de esos colores son el mismo color (historia 23).
+ *    varones algunos de esos colores son el mismo color.
  *  - **El color no codifica nada.** Todas las barras son la misma tinta, así que
  *    no hay información que se pierda al no distinguirlas. Eso se verifica
  *    comparando el relleno de las barras entre sí: si alguna vez alguien las

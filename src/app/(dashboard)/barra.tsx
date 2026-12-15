@@ -5,38 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 /**
- * La barra de navegación.
- *
- * Es cliente y no servidor por una sola razón: marca la ruta actual, y para eso
- * hace falta `usePathname`. El Usuario se sigue resolviendo en el servidor y baja
- * por props — acá no hay ninguna decisión de permisos, sólo qué links mostrar, que
- * ya viene decidido.
- *
- * Salió de tres variantes en las rutas del grupo (`?variant=N1|N2|N3`, borradas):
- * N1 pintaba la barra entera de azul-noche y N3 la partía en dos pisos, con el
- * nombre arriba. Ganó ésta, la de papel: el cuerpo de la app es claro, y una franja
- * azul a todo el ancho arriba de un cuerpo claro es la misma mancha que perdió en
- * la ronda del tratamiento.
- *
- * ─── Los destinos ────────────────────────────────────────────────────────────
- *
- * Eran tres links subrayados en azul, del mismo peso que el nombre del Usuario y
- * sin nada que dijera en cuál estás. Ahora son controles, y la diferencia no es
- * decorativa:
- *
- *  · **Llevan borde.** Un control se reconoce como control antes de que alguien lo
- *    toque, que es la razón por la que ningún `Boton` del sistema tiene variante
- *    fantasma. Tres palabras subrayadas al lado de un nombre propio no se leían
- *    como tres lugares a dónde ir.
- *  · **El actual va relleno.** `aria-current="page"` lo dice para quien escucha;
- *    el relleno azul y el borde azul lo dicen para quien mira. Cambia el relleno y
- *    no sólo el matiz del texto, así que sirve para quien no distingue los colores.
- *  · **Son del tamaño de un botón.** `min-h-12` son 54 px, y el `px-4` les da
- *    ancho de sobra para un pulgar. Antes eran texto de 18 px con 12 px de aire.
- *
- * El subrayado se fue con el borde: un control relleno o encuadrado ya dice que se
- * toca, y tres subrayados seguidos es sopa de links. Queda el foco, que es la única
- * cosa que este archivo no dibuja — la regla está en globals.css, una sola vez.
+ * La barra de navegación. Es cliente sólo por `usePathname`, para marcar la ruta
+ * actual; los permisos ya vienen decididos por props. Los destinos llevan borde y
+ * el actual va relleno además de `aria-current`, para quien no distingue colores.
  */
 
 type Props = {

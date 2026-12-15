@@ -349,8 +349,7 @@ describe("FlujoDeAsignacion", () => {
     );
 
     // A picker with nothing in it has to say what to do and give a way to get
-    // there. This used to be a paragraph telling somebody to register a Misionero,
-    // from a screen with no link, to a route that did not exist.
+    // there.
     await expect
       .element(pantalla.getByRole("link", { name: "Cargar un Misionero" }))
       .toHaveAttribute("href", "/misionero/new");

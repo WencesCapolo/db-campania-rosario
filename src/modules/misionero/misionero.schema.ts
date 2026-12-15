@@ -9,11 +9,6 @@ import {
 import { relations } from "drizzle-orm";
 import { users } from "@/db/schema/users";
 import { diocesisLocalidad } from "@/modules/territorio/territorio.schema";
-// The import direction reversed in issue #3, and this file is where it shows.
-// Misionero used to point at the Peregrina in its charge; charge is now an
-// Asignación, and the only pointer left is Peregrina's denormalised
-// `misioneroActualId`. So misionero no longer knows about peregrina at all, and
-// the one-way chain is now: territorio → misionero → peregrina → asignacion.
 
 // ── Enums ─────────────────────────────────────────────────────────────────────
 
@@ -54,22 +49,18 @@ export const misionero = pgTable(
     centroTipo: centroTipoEnum("centro_tipo"),
     centroNombre: text("centro_nombre"),
 
-    // Fecha de consagración. Was a year until ADR 0013; the years already
-    // recorded became the first of January of that year.
+    // Fecha de consagración (ADR 0013).
     fechaConsagracion: date("fecha_consagracion", { mode: "string" }),
 
     // Resúmenes anuales: { "2024": "texto...", "2025": "texto..." }
     // Stored as text/JSONB; parsed in service layer
     resumenesAnuales: text("resumenes_anuales").default("{}"),
 
-    // Baja lógica. A Misionero who leaves the Campaña stops appearing in active
-    // lists, and their name keeps resolving inside every Asignación they ever
-    // held — which is the whole reason nothing here is ever destroyed. Refused
-    // while they still have a Peregrina: the image is physically with them, and
-    // closing the person out first is how images get lost.
+    // Baja lógica, so history keeps resolving the name. Refused while they
+    // still have a Peregrina.
     bajaAt: timestamp("baja_at", { withTimezone: true }),
 
-    // Auditoría
+    // Registro de cambios
     createdById: text("created_by_id")
       .notNull()
       .references(() => users.id),
@@ -86,15 +77,7 @@ export const misionero = pgTable(
   (t) => [
     index("misionero_diocesis_localidad_idx").on(t.diocesisLocalidadId),
     index("misionero_estado_idx").on(t.estado),
-    // Active lists filter out bajas, which is now every list by default.
     index("misionero_baja_idx").on(t.bajaAt),
-    // Issue #5 added a partial composite here, on (territory, apellido, nombre)
-    // where baja_at is null, for the tablero's count and the alphabetical list.
-    // It was removed in the same commit: with four thousand Misioneros the
-    // planner prefers the plain territory index above and a sort, so the extra
-    // index was cost on every write and chosen on no read. See
-    // `tablero.planes.test.ts` — the point of measuring is to believe the result.
-
   ]
 );
 

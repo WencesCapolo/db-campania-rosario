@@ -8,25 +8,14 @@ import type { TenedorResueltoDTO } from "@/lib/tenedor";
 // ── DTOs (what the UI receives) ───────────────────────────────────────────────
 
 /**
- * The login that registered a period of charge — user story 5.
- *
- * A Buzón is one per function, shared by everybody who does it (ADR 0016), so
- * this cannot answer *who*. Copy built on top of it must not imply individual
- * accountability: "Registrada por María Pérez" is not true of a shared login.
+ * The account that registered a period of charge — shared by a whole
+ * Diócesis/Localidad (ADR 0022), so copy must not imply individual accountability.
  */
 export interface RegistroDTO {
   usuarioId: string;
 }
 
-/**
- * The holder side of an Asignación, resolved to a name — one Misionero, or one
- * Matrimonio (ADR 0010).
- *
- * Re-exported rather than redefined: `peregrina.tenenciaActual` answers the same
- * question off the denormalised pointer, and two shapes for one answer is how a
- * screen ends up with two ways of rendering a couple. See `lib/tenedor.ts` for
- * why the type lives where it does.
- */
+/** Re-exported, not redefined: `peregrina.tenenciaActual` answers with the same shape. */
 export type { TenedorResueltoDTO, PersonaDeTenedorDTO } from "@/lib/tenedor";
 
 /** The Peregrina side, resolved to its Identificación. */
@@ -36,17 +25,8 @@ export interface PeregrinaDeAsignacionDTO {
 }
 
 /**
- * Qué imagen tiene un **Tenedor** ahora mismo — la columna «¿Tiene imagen?» del
- * listado de Misioneros.
- *
- * Va por Tenedor y no por Misionero, que es el bug que ADR 0010 avisa que falla
- * en silencio: el listado es una unión cuyas filas son Tenedores, y la fila de un
- * Matrimonio lleva un id de `matrimonio`. Pasado a una API por Misionero no
- * coincidía con nada y la celda decía «Ninguna» con la imagen en la casa.
- *
- * La clave es el `Tenedor` entero y no el id solo: un id de persona y uno de
- * pareja son dos espacios de ids distintos, y comparar sólo el id haría de una
- * persona y un Matrimonio la misma fila si alguna vez colisionaran.
+ * Qué imagen tiene un Tenedor ahora mismo. La clave es el `Tenedor` entero: los
+ * ids de persona y de pareja son espacios distintos (ADR 0010).
  */
 export interface TenenciaDeTenedorDTO {
   tenedor: Tenedor;
@@ -61,18 +41,11 @@ export interface AsignacionDTO {
   tenedor: TenedorResueltoDTO;
 
   abiertaAt: Date;
-  /** Null means open: this Misionero has the image right now. */
+  /** Null means open: this Tenedor has the image right now. */
   cerradaAt: Date | null;
   abierta: boolean;
 
-  /**
-   * Whole days from opening to closing, or to now while it is still open — user
-   * story 18.
-   *
-   * The interval, not a verdict. What counts as "has not changed hands recently"
-   * is still unanswered (it affects one issue #5 card), so the screen decides
-   * where to draw the line and this stays a number.
-   */
+  /** Whole days from opening to closing, or to now while open. The interval, not a verdict. */
   diasEnCargo: number;
 
   registradaPor: RegistroDTO;
@@ -99,17 +72,10 @@ const nota = z
 
 const id = (que: string) => z.string().min(1, `Elegí ${que}.`);
 
-/**
- * El Tenedor, tal como llega de un `<select>` — story 1 y ADR 0010.
- *
- * Se parsea acá, en el borde, y no en el service: una unión discriminada mal
- * formada no tiene que poder llegar a una regla de negocio. Es el mismo esquema
- * que arma el `<option value>`, así que la pantalla y el router no pueden
- * discrepar sobre qué es un Tenedor.
- */
+/** El mismo esquema que arma la opción del picker, así pantalla y router no discrepan. */
 const tenedor = tenedorSchema;
 
-/** Give a Peregrina that nobody currently has to a Tenedor — story 1 and 8. */
+/** Give a Peregrina that nobody currently has to a Tenedor. */
 export const asignarSchema = z.object({
   peregrinaId: id("una Peregrina"),
   tenedor,
@@ -118,11 +84,7 @@ export const asignarSchema = z.object({
 
 /**
  * Hand an image on: close the open Asignación and open another, in one
- * transaction — story 1 and 2.
- *
- * Deliberately not the same operation as `asignar`. Assigning a Peregrina that
- * somebody already has is refused rather than silently closing their period,
- * because somebody who did not know it was out needs to be told, not obeyed.
+ * transaction. Not `asignar`, which refuses an image somebody already has.
  */
 export const entregarSchema = z.object({
   peregrinaId: id("una Peregrina"),
@@ -134,23 +96,13 @@ export const entregarSchema = z.object({
   nota,
 });
 
-/**
- * The image came back and is not going straight out again — story 3.
- *
- * No lleva Tenedor, y eso no es un olvido de ADR 0010: devolver cierra *el
- * período abierto*, sea de quien sea, y una Peregrina tiene a lo sumo uno. Pedir
- * quién la devuelve sería pedir un dato que el sistema ya tiene y contra el que
- * habría que validar la respuesta.
- */
+/** The image came back. No Tenedor: it closes *the* open period, whoever's it is. */
 export const devolverSchema = z.object({
   peregrinaId: id("una Peregrina"),
   notaCierre: nota,
 });
 
-/**
- * Correct a mistaken Asignación — story 17. An edit, never a deletion: a typo
- * must not become permanent history, and neither must the correction be silent.
- */
+/** Correct a mistaken Asignación: an edit, never a deletion. */
 export const corregirSchema = z
   .object({
     asignacionId: z.string().min(1),

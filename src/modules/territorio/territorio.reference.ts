@@ -6,18 +6,8 @@ import type {
 import type { DiocesisLocalidadDTO, ProvinciaDTO } from "./territorio.types";
 
 /**
- * The 24 Argentine provincias, with the abbreviation that goes into a
- * Peregrina's Código.
- *
- * The abbreviations are the ones the system has always used — they were a
- * hardcoded map in peregrina.service before this became reference data, and
- * they are load-bearing: an abbreviation is physically written on an image, so
- * changing one desynchronises the system from reality. Do not edit them.
- *
- * There is no Región here any more. It was a best-effort guess, and when the
- * Campaña's own list arrived it turned out that a Provincia does not have one:
- * Santa Fe is in two Regiones and so is Buenos Aires. Región now belongs to each
- * Diócesis/Localidad — see DIOCESIS_SEED.
+ * The 24 Argentine provincias, with the abbreviation that goes into a Código.
+ * An abbreviation is painted on images: do not edit them.
  */
 export interface ProvinciaSeed {
   nombre: string;
@@ -59,34 +49,9 @@ export const PROVINCIAS_SEED: readonly ProvinciaSeed[] = [
 
 
 /**
- * The Campaña's Diócesis and Localidades, as its own spreadsheet lists them.
- *
- * This is the list that made Región move off Provincia. Two provinces are split
- * across pastoral regions and no per-province answer could have been right for
- * both halves:
- *
- *   Santa Fe      — Reconquista is NEA; Rosario, Venado Tuerto, Santa Fe and
- *                   Rafaela are CENTRO.
- *   Buenos Aires  — the conurbano and CABA are BS. AS; San Nicolás, La Plata,
- *                   Chascomús, Mar del Plata, Bahía Blanca, Azul, 9 de Julio
- *                   and Mercedes are R. PAM.
- *
- * The names are transcribed as the Campaña writes them, abbreviations and all
- * ("Arq. Salta", "Cdel EJE", "9 de julio/Pehuajo"). They are what somebody
- * will look for in the picker, and tidying them into official diocesan titles
- * would make the list harder to use, not easier.
- *
- * Two notes on what this seed does *not* decide:
- *
- *   - The CABA entries sit under Buenos Aires, because the spreadsheet puts
- *     them there. That means a Devoto image gets a "BA" Código rather than
- *     "CAB". If the Campaña wants them separate, moving them is a few clicks in
- *     /admin/territorio and does not need a deployment.
- *   - "CABA Centro" appears twice in the spreadsheet. It is seeded once.
- *
- * Like the Provincias, this only ever fills an empty database. An installation
- * that already has territories keeps them untouched, and everything here is
- * editable in the app.
+ * The Campaña's Diócesis and Localidades, named as its own spreadsheet writes
+ * them, each with its Región. The CABA entries sit under Buenos Aires, as the
+ * spreadsheet has them. Only ever fills an empty database.
  */
 export interface DiocesisSeed {
   /** Matches a ProvinciaSeed.nombre. */
@@ -221,15 +186,7 @@ export function normalizarNombre(valor: string): string {
     .toUpperCase();
 }
 
-/**
- * Maps a Diócesis/Localidad row and its Provincia onto the DTO every module
- * shows.
- *
- * Pure, and here rather than in a service, because three modules now render a
- * territory — territorio itself, and the invitation and user-management screens
- * — and three copies of this mapping is three chances for one of them to forget
- * that Región is derived from the Provincia rather than stored.
- */
+/** Maps a Diócesis/Localidad row and its Provincia onto the DTO every module shows. */
 export function mapearDiocesisLocalidad(row: {
   diocesis: DiocesisLocalidadRow;
   provincia: ProvinciaRow;
@@ -246,9 +203,6 @@ export function mapearDiocesisLocalidad(row: {
     nombre: row.diocesis.nombre,
     deBaja: row.diocesis.bajaAt !== null,
     provincia,
-    // The Diócesis's own Región, read off its own row. It used to be copied
-    // down from the Provincia, which is what made Reconquista and Rosario
-    // impossible to tell apart.
     region: row.diocesis.region,
   };
 }

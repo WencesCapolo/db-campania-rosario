@@ -4,40 +4,8 @@ import { getCurrentUser } from "@/lib/get-current-user";
 import { filtroPropio } from "@/lib/authorization/capacidades";
 
 /**
- * Inicio — tres botones, y nada más.
- *
- * The home screen is a hub, not a dashboard. Everything somebody opens this
- * system to do is one of three things, and each one gets a target big enough to
- * hit with a thumb without reading first. Counts, charts and filtering are
- * issue #5's tablero; putting a summary here would push the three things below
- * the fold on a phone to make room for information nobody came for.
- *
- * "Entregar una imagen" is the verb rather than the noun on purpose: the other
- * two are places you go to look something up, this one is the thing you came to
- * record. It is last because it is the one with consequences — and it is the one
- * that carries the filled blue, so the two ways of finding something and the one
- * way of changing something do not look alike.
- *
- * ─── El tratamiento ──────────────────────────────────────────────────────────
- *
- * Esta pantalla es la primera que lleva el tema de la Campaña, tomado de
- * schoenstatt.org.ar: el azul institucional en los títulos, el lienzo azulado de
- * fondo, el filete dorado que allá parte cada sección, el filete celeste al canto
- * y las esquinas de 3 px. Los tokens y las dos adaptaciones que el tema necesitó
- * están en globals.css; los pares, en contraste.test.ts.
- *
- * Salió de siete variantes en esta misma ruta, todas borradas. Las tres primeras
- * discutían el fondo: ganó el claro, porque en un teléfono en una oficina con una
- * lámpara es el que no pelea con el reflejo. Las tres siguientes discutían el
- * encabezado: ganó **un solo marco**, con los tres destinos separados por filetes
- * en lugar de por aire — menos cantos en pantalla, una sola cosa que mirar. Las
- * últimas tres movían el retrato del Padre Pozzobón, y ganó centrado y chico, como
- * el sello de una hoja: el encabezado queda simétrico y el retrato está sin pesar.
- *
- * De esa última ronda quedó una cosa más, que es la razón por la que el encabezado
- * está *adentro* de la tarjeta y no arriba de ella: así el filete celeste corre por
- * el borde superior de toda la composición en lugar de partirla en dos objetos. La
- * pantalla tiene un borde en total.
+ * Inicio — tres botones, y nada más: un hub y no un tablero. «Entregar una imagen»
+ * va último y relleno porque es el único que tiene consecuencias.
  */
 
 type Acceso = {
@@ -98,29 +66,14 @@ export default async function Page() {
   const destinos = accesos(filtroPropio(actor.role));
 
   return (
-    /* Centrado óptico y no geométrico: la tarjeta queda arriba del centro exacto,
-       más o menos a la mitad del camino entre pegada a la barra y centrada. El
-       centro real de una pantalla con una sola cosa se lee como caída, porque la
-       barra ya ocupa el borde de arriba y nada ocupa el de abajo.
-       El sesgo son los dos `p*` desparejos: con `items-center`, el aire de más
-       abajo empuja la tarjeta hacia arriba la mitad de la diferencia. Y `pt-6` es
-       el piso: cuando la pantalla es más baja que la tarjeta, el centrado cede y
-       queda el margen, en lugar de recortarla. */
+    /* Centrado óptico: el `pb-28` de más sube la tarjeta, porque el centro exacto
+       se lee como caída; `pt-6` es el piso cuando la pantalla es más baja. */
     <div className="flex flex-1 items-center justify-center bg-lienzo px-5 pt-6 pb-28">
       <main className="w-full max-w-xl">
         <div className="overflow-hidden rounded-marco border-2 border-borde-suave bg-papel">
           <header className="border-b-2 border-borde-suave bg-lienzo px-5 pt-10 pb-7 text-center sm:px-6">
-            {/*
-             * El retrato del Padre Pozzobón con la Peregrina, el mismo del sitio.
-             * Va `alt=""` y `aria-hidden` porque es la identidad de la pantalla y no
-             * un dato: quien lo reconoce no necesita que se lo digan, y a quien
-             * navega con lector de pantalla no le agrega nada antes de las tres
-             * cosas que vino a hacer.
-             *
-             * El PNG ya trae su marco dorado octogonal, así que no lleva borde
-             * nuestro encima — dos marcos sobre la misma foto es exactamente el
-             * gesto que abarata una pantalla.
-             */}
+            {/* El retrato del Padre Pozzobón: identidad y no dato, así que va
+                oculto al lector de pantalla. El PNG ya trae su marco. */}
             <Image
               src="/pozzobon.png"
               alt=""

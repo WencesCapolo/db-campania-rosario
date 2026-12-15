@@ -36,82 +36,12 @@ import AltaPlegable from "./AltaPlegable";
 import PlanillaDeExcel from "@/modules/planilla/PlanillaDeExcel";
 
 /**
- * Misioneros — una pantalla, dos marcos: el alta, plegada detrás de un botón del
- * encabezado, y la tabla, con el buscador adentro.
- *
- * Es el mismo cambio que hizo el listado de Peregrinas, por las mismas razones:
- *
- *  - **El alta está acá.** Cargar una persona era `/misionero/new`, ida y vuelta, y
- *    estas fichas se tipean de a lotes — una parroquia por vez. El formulario
- *    arriba de la tabla es el mismo componente, con `enListado`: guarda, conserva
- *    el territorio y el centro, limpia la persona, devuelve el foco a Nombre y
- *    `router.refresh()` hace aparecer la fila abajo. `/misionero/new` sigue
- *    existiendo porque el flujo de Asignación manda ahí cuando la persona no está
- *    cargada todavía.
- *  - **Pero cerrada.** La pantalla se abre más para buscar que para cargar, y el
- *    alta abierta empujaba la tabla dos pantallas abajo en un teléfono. Se abre
- *    con el botón del encabezado — ver `AltaPlegable` —, que ocupa el lugar que
- *    tenía la foto.
- *  - **Es una tabla y no tarjetas.** Se resigna lo que la tarjeta compraba: un
- *    blanco enorme por persona y una maqueta que nunca tenía que reacomodarse. Se
- *    compensa con lo que se puede — el nombre es lo primero de la fila y es el
- *    link, las filas miden 54 px, y en una pantalla angosta la tabla scrollea al
- *    costado adentro de su marco en lugar de scrollear la página.
- *  - **El tratamiento es el de Inicio:** cuerpo en `lienzo`, cada bloque un marco
- *    de `borde-suave` sobre `papel`, títulos en `azul` condensado, el filete
- *    dorado cerrando el encabezado, y un «Volver a Inicio» con palabras y 54 px de
- *    blanco — el logo de la barra ya va ahí, pero logo-es-el-inicio es una
- *    convención de quien navega seguido y no de quien carga registros a mano.
- *
- * La columna «¿Tiene imagen?» es una consulta por página, y sólo nombra imágenes
- * que el Actor puede leer (`AsignacionService.tenenciasDeTenedores`).
- *
- * Dos filtros, los dos en la dirección. El buscador es `MisioneroService.search`, y
- * el de tenencia tiene las dos respuestas: «sólo los que tienen alguna» y «sólo los
- * que no tienen ninguna». La segunda es la otra mitad de la tarjeta de capacidad
- * libre del tablero, que linkea derecho acá para que encontrar a alguien libre y
- * abrir su ficha sea un viaje y no dos; la primera es la pregunta del otro lado —
- * quién tiene que devolver algo, a quién llamar cuando falta una imagen.
- *
- * Un solo parámetro, `?imagen=con|sin`, y no dos banderas: son excluyentes, y dos
- * banderas dejan escribir `sinImagen=1&conImagen=1`, que no tiene respuesta. Un
- * valor que no es ninguno de los dos se descarta y se listan todos, porque eso es
- * un dedazo y no una escalada.
- *
- * El filtro se aplica intersecando con la lista scopeada de gente con —o sin—
- * Asignación abierta, y no con una segunda consulta filtrada. El join ignora a
- * propósito el territorio de la *imagen* — quien tiene una Peregrina que después se
- * movió de Diócesis no está libre — y eso es una propiedad de
- * `findTenedoresSinPeregrina` y su gemela, no algo que esta pantalla deba repetir.
- *
- * La lectura no va en un try a propósito. Tira en una negativa, `error.tsx` la
- * agarra, y `Vacio` sólo se alcanza cuando la consulta de verdad no trajo nada: «no
- * hay Misioneros» mostrado a quien fue rechazado le diría que su territorio está
- * vacío, y a quien está tanteando le confirmaría que existe.
- *
- * **La tabla es de Tenedores y no de personas.** Un matrimonio es una fila y sus
- * dos cónyuges no son ninguna (ADR 0010): el listado era el lugar donde la misma
- * casa aparecía dos veces y había que saber que eran una. El nombre lo arma
- * `nombreDeTenedorEnLista`, que colapsa el apellido cuando es el mismo, y la fila
- * lleva además una `Insignia` que dice «Matrimonio» — la «y» del medio se pierde
- * en un teléfono, y la Insignia trae glifo y palabra, así que la distinción no
- * queda en el color.
- *
- * El nombre sigue siendo el link, y lleva a la ficha del Tenedor: `/misionero/:id`
- * en una persona, `/matrimonio/:id` en una casa. No a la ficha de uno de los dos
- * cónyuges — abrir «Álvarez, Ana y Benítez, Juan» y aterrizar en Ana es la misma
- * media verdad que este cambio saca del listado. El teléfono, el Centro y el
- * estado de baja de la fila son los del matrimonio; el territorio es el del
- * cónyuge A, que es de dónde lo toma el propio modelo.
+ * Misioneros: el alta plegada en el encabezado y la tabla de Tenedores debajo.
+ * Un matrimonio es una fila y lleva a su propia ficha (ADR 0010). La lectura no va
+ * en un try: una negativa es de `error.tsx`, y `Vacio` sólo dice que no hay nada.
  */
 
-/**
- * Las dos respuestas del filtro de tenencia, y nada más.
- *
- * Un `?imagen=` con cualquier otra cosa se descarta y se listan todos: un valor
- * que no existe es un dedazo o un link viejo, y contestarlo con una lista vacía
- * haría parecer que el territorio se quedó sin gente.
- */
+/** `?imagen=con|sin`; cualquier otro valor es un dedazo y se listan todos. */
 type FiltroDeTenencia = "con" | "sin";
 
 const esTenencia = (valor?: string): valor is FiltroDeTenencia =>
@@ -122,14 +52,7 @@ function idDeFila(fila: TenedorDTO): string {
   return fila.tipo === "persona" ? fila.persona.id : fila.matrimonio.id;
 }
 
-/**
- * Lo que la fila muestra además del nombre, venga de una persona o de una casa.
- *
- * El teléfono, el Centro y la baja son del matrimonio cuando hay matrimonio —
- * eso es lo que la casa comparte. El territorio no: un matrimonio no tiene uno
- * propio y sale del cónyuge A, que es exactamente de donde lo saca el modelo para
- * scopearlo (ADR 0010), así que la pantalla no está eligiendo nada acá.
- */
+/** Lo que la fila muestra además del nombre; el territorio de un matrimonio es el del cónyuge A (ADR 0010). */
 function datosDeLaFila(fila: TenedorDTO) {
   if (fila.tipo === "persona") {
     const p = fila.persona;
@@ -155,14 +78,7 @@ function datosDeLaFila(fila: TenedorDTO) {
   };
 }
 
-/**
- * Los teléfonos de la fila, que son de personas y no de casas.
- *
- * Un matrimonio tiene hasta dos, cada uno de uno de los dos, y los dos son
- * opcionales — así que la celda muestra ninguno, uno o los dos. Cuando hay más de
- * uno cada número dice de quién es: llamar es llamarle a alguien, y un par de
- * números sin nombre obliga a probar los dos.
- */
+/** Los teléfonos de la fila; cuando hay más de uno, cada número dice de quién es. */
 function telefonosDe(
   personas: { nombre: string; telefono: string | null }[],
 ): { deQuien: string; numero: string }[] {
@@ -175,23 +91,8 @@ function telefonosDe(
 }
 
 /**
- * Si la fila está en la lista de Tenedores con —o sin— imagen, que es el filtro
- * de tenencia.
- *
- * Una pertenencia por identidad y nada más, porque las dos listas están keyeadas
- * igual: `findTenedoresSinPeregrina` y su gemela contestan por Tenedor, de la
- * misma forma en que el roster arma sus filas.
- *
- * No siempre fue así. Mientras contestaron por Misionero, esto buscaba a un
- * matrimonio por sus dos cónyuges — y no alcanzaba, porque las Asignaciones de un
- * matrimonio apuntan al matrimonio y no a ninguno de los dos, así que una casa
- * con una imagen a cargo caía del lado equivocado del filtro sin que nada
- * fallara. Era la lectura polimórfica a medias que ADR 0010 avisa que falla en
- * silencio, y se arregló donde correspondía: en `AsignacionRepository`.
- *
- * La clave es `valorDeTenedor` y no el id pelado. El id de una persona y el de un
- * matrimonio viven en espacios distintos, y compararlos sueltos es cómo dos cosas
- * que no son la misma llegan a parecerlo.
+ * La clave de la fila para el filtro de tenencia. `valorDeTenedor` y no el id
+ * pelado: los ids de persona y de matrimonio viven en espacios distintos.
  */
 function claveDeFila(fila: TenedorDTO): string {
   return valorDeTenedor({ tipo: fila.tipo, id: idDeFila(fila) });
@@ -215,22 +116,10 @@ export default async function MisioneroPage({
   const filtros = q ? { q } : {};
 
   /*
-   * Two reads, two ways of paginating, and the difference is the join.
-   *
-   * Without the tenencia filter the page comes from the database, one page of rows
-   * and a count over the same predicate. With it, the set is the intersection of
-   * two reads — and the second, `findTenedoresSinPeregrina` or its twin,
-   * deliberately ignores the *image's* territory, so it cannot be expressed as a
-   * filter on this query. The intersection therefore has to be computed before it
-   * can be cut, which means fetching both in full and slicing here.
-   *
-   * That is a real limit and it is written down rather than hidden: since every
-   * rol reads the country (ADR 0016) it is the country's worth of people, no
-   * longer one Diócesis's, and the honest fix
-   * is the join inside the filtered query — a change to `AsignacionRepository`,
-   * not something this page should fake. It cannot live in `MisioneroRepository`
-   * either: the import chain runs misionero → peregrina → asignación, one way, so
-   * the misionero query has no `asignacion` to join against.
+   * With the tenencia filter the page is the intersection of two reads, fetched in
+   * full and sliced here: the tenencia read ignores the image's territory, so it is
+   * not a filter on the misionero query. The real fix is a join in
+   * `AsignacionRepository`; the import chain keeps it out of `MisioneroRepository`.
    */
   const encontrados = tenencia
     ? await getMisionerosFiltradosAction(filtros)
@@ -259,15 +148,10 @@ export default async function MisioneroPage({
   const filas = pagina.filas;
   const filtrado = Boolean(q || tenencia);
 
-  // Una consulta para las filas de esta página, no una por fila: veinte filas
-  // serían veinte viajes por la misma pregunta. Con el filtro de tenencia puesto la
-  // respuesta gruesa ya se sabe, pero se pide igual, porque la celda dice *cuál*
-  // imagen.
-  // Las imágenes libres, para el alta de arriba: cargar a una persona y dejar
-  // asentado qué se llevó es lo mismo que hace el flujo de Asignación, y hacerlo
-  // acá evita volver a buscar por apellido a quien se acaba de tipear.
+  // Las imágenes libres, para el alta de arriba.
   const disponibles = await getPeregrinasDisponiblesAction();
 
+  // Una consulta para las filas de esta página, no una por fila.
   const tenencias = filas.length
     ? await getTenenciasDeTenedoresAction(
         filas.map((f) => ({ tipo: f.tipo, id: idDeFila(f) })),
@@ -295,15 +179,9 @@ export default async function MisioneroPage({
         <Volver href="/dashboard">Volver a Inicio</Volver>
 
         <div className="overflow-hidden rounded-marco border-2 border-borde-suave bg-papel">
-          {/* El encabezado va adentro del marco, como en Inicio: el bloque tiene
-              un borde en total en lugar de un título con canto propio arriba de
-              una tarjeta. En un teléfono es una columna centrada; desde `sm` un
-              renglón, con el título a la izquierda y el botón del alta a la
-              derecha. El filete dorado sigue al texto. */}
           <AltaPlegable
             planilla={
-              // La planilla de Excel, importar y exportar (ADR 0017): la
-              // lista que baja lleva los mismos filtros que esta pantalla.
+              // ADR 0017: la lista que baja lleva los filtros de esta pantalla.
               <PlanillaDeExcel
                 pantalla="misionero"
                 consultaDeFiltros={consultaDePlanilla.toString()}
@@ -337,10 +215,8 @@ export default async function MisioneroPage({
               Las personas
             </h2>
             <p className="mt-1 text-base text-tinta-suave" aria-live="polite">
-              {/* El conjunto entero, del agregado — no las filas de esta página.
-                  «Personas y matrimonios» porque eso es lo que se cuenta: un
-                  matrimonio es uno acá y dos en la vida, y decir «personas» a
-                  secas haría que el número no cerrara con las filas de abajo. */}
+              {/* «Personas y matrimonios»: un matrimonio es una fila, y el
+                  número tiene que cerrar con las filas de abajo. */}
               {pagina.total === 1
                 ? "1 persona o matrimonio"
                 : `${pagina.total} personas y matrimonios`}
@@ -348,8 +224,6 @@ export default async function MisioneroPage({
             </p>
           </div>
 
-          {/* El buscador va adentro del marco de la tabla, entre el título y las
-              filas: lo que filtra queda pegado a lo filtrado. */}
           <div className="border-b-2 border-borde-suave px-5 py-4 sm:px-6">
             <FiltrosDeMisionero q={q} tenencia={tenencia} />
           </div>
@@ -369,9 +243,6 @@ export default async function MisioneroPage({
               )}
             </div>
           ) : (
-            /* El scroll al costado vive en la tabla y no en la página: en un
-               teléfono se arrastra la tabla, y el resto de la pantalla se queda
-               quieto. */
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-base">
                 <thead>
@@ -405,10 +276,6 @@ export default async function MisioneroPage({
                         className="border-b border-borde-suave last:border-b-0 hover:bg-lienzo"
                       >
                         <th scope="row" className={`${CELDA} font-normal`}>
-                          {/* El nombre es el link y es lo primero de la fila:
-                              quien busca a alguien está emparejando un apellido.
-                              La ficha de un matrimonio es la del matrimonio, no
-                              la de uno de los dos. */}
                           <Link
                             href={
                               fila.tipo === "persona"
@@ -521,15 +388,8 @@ export default async function MisioneroPage({
 }
 
 /**
- * Qué imagen tiene esta persona, dicho en una celda.
- *
- * Todas las que tiene, aunque alguna se haya movido a otra Diócesis mientras
- * está en la casa: sigue estando en esa casa, y es lo que alguien necesita para
- * saber que esa persona no está libre.
- *
- * El Código es un link a la imagen, en mono: es la cadena que se compara contra lo
- * que está escrito en la Peregrina, y `whitespace-nowrap` para que «CBA JOV 00001»
- * no se corte en tres renglones.
+ * Qué imágenes tiene esta persona, aunque alguna se haya movido a otra Diócesis:
+ * sigue en esa casa, y eso dice que la persona no está libre.
  */
 function Tenencia({ tenencia }: { tenencia?: TenenciaDeTenedorDTO }) {
   const propias = tenencia?.peregrinas ?? [];
@@ -553,14 +413,7 @@ function Tenencia({ tenencia }: { tenencia?: TenenciaDeTenedorDTO }) {
   );
 }
 
-/**
- * A page cut out of a list already in memory — the "sin imagen" case above, and
- * the only one.
- *
- * Same shape as what the service returns, so the screen renders one thing rather
- * than branching, and the total is the intersection's real size rather than the
- * slice's.
- */
+/** A page cut out of the tenencia intersection, shaped like the service's. */
 function enMemoria(
   filas: TenedorDTO[],
   paginaPedida: number,

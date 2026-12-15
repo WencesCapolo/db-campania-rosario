@@ -14,30 +14,9 @@ import CamposDePeregrinaForm, {
 } from "@/modules/peregrina/CamposDePeregrina";
 
 /**
- * Registrar una Peregrina.
- *
- * Territory is one choice rather than three fields, which is the point of
- * issue 1. Of the Código only the número is asked for, and it is optional
- * (ADR 0013): left empty, the next free one is taken, and the Código is shown
- * afterwards so whoever is holding the image knows what to write on it.
- *
- * The one exception is an image that already has something written on it from
- * before the Campaña's format — ADR 0012. That is one question, asked first,
- * because it decides whether there is anything to type at all; the answer stays
- * between saves, since a batch of old images arrives together.
- *
- * On the primitives now. The behaviour that was load-bearing before the design
- * system arrived still is, and none of it comes from the CSS: the two save
- * buttons, because these records get typed in by hand a batch at a time and
- * "Guardar y agregar otra" keeps the Tipo, the Modalidad and the territory for
- * the next one; and the Código shown afterwards, because it is about to be
- * written on a statue in pen.
- *
- * The two panels are `Mensaje` rather than two hand-written boxes, and that
- * settles something the hand-written version only happened to get right: the
- * Código panel was `role="status"` and the failure was `role="alert"`, both
- * chosen per element. Here the role follows from the tone, so the next panel
- * somebody adds cannot get it backwards.
+ * Registrar una Peregrina. Del Código sólo se pide el número, y es opcional
+ * (ADR 0013); una imagen rotulada antes del formato lleva su numeración anterior
+ * (ADR 0012). El Código se muestra después, para escribirlo en la imagen.
  */
 
 const ROTULACIONES = [

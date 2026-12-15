@@ -9,8 +9,7 @@ import {
 /**
  * Dar de baja un Misionero, o volver a darlo de alta.
  *
- * The person is named in the confirmation, which is the point of story 17 — "¿dar
- * de baja?" with no name is how the wrong Misionero gets given de baja.
+ * The person is named in the confirmation: "¿dar de baja?" with no name is how the wrong Misionero gets given de baja.
  *
  * The refusal while they still hold an image comes from
  * `MisioneroService.darDeBaja` and surfaces in the dialog. It is the useful

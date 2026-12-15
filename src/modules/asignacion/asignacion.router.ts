@@ -26,21 +26,8 @@ import {
 } from "@/modules/misionero/matrimonio.types";
 import type { PeregrinaDTO } from "@/modules/peregrina/peregrina.types";
 
-/**
- * AsignacionRouter — Next.js server actions
- *
- * Responsibility: resolve the Actor, parse input with Zod so nothing invalid
- * reaches a service, delegate, revalidate the cache, and map thrown domain errors
- * onto a result. No business logic lives here.
- *
- * This is now the *only* way charge of a Peregrina changes. The old
- * `assignPeregrinaAction` on the Misionero router is gone: it overwrote a pointer,
- * which lost the previous holder and skipped the invariant.
- *
- * Reads let the error through to the page's error boundary rather than swallowing
- * it into an empty list. A chain of custody somebody may not see must not render
- * as "sin historial", which would confirm the record exists.
- */
+// Reads let the error reach the page's error boundary: a chain of custody
+// somebody may not see must not render as "sin historial".
 
 // ── Reads ─────────────────────────────────────────────────────────────────────
 
@@ -58,19 +45,7 @@ export async function getHistorialDeMisioneroAction(
   return AsignacionService.historialDeMisionero(actor, misioneroId);
 }
 
-/**
- * Los Tenedores con las manos libres — la tarjeta del tablero, y el filtro «sin
- * imagen» del listado.
- *
- * Tenedores y no Misioneros: un matrimonio con las manos libres es **una** fila,
- * no dos, y ninguno de los dos esposos aparece por su cuenta (ADR 0010). Contaba
- * personas hasta que se lo rekeyeó, y entonces una pareja sin imagen figuraba dos
- * veces en una tarjeta que dice contar a quienes pueden recibir una.
- *
- * Filtrada por el territorio del *Tenedor* y no por el de una imagen: la
- * pregunta es quién de acá podría recibir una. El de un matrimonio es el del
- * esposo A.
- */
+/** Los Tenedores con las manos libres; un Matrimonio es una fila (ADR 0010). */
 export async function getTenedoresSinPeregrinaAction(): Promise<
   TenedorResueltoDTO[]
 > {
@@ -78,13 +53,7 @@ export async function getTenedoresSinPeregrinaAction(): Promise<
   return AsignacionService.listarTenedoresSinPeregrina(actor);
 }
 
-/**
- * Los Tenedores que tienen alguna imagen a cargo — el filtro «sólo los que
- * tienen alguna» del listado.
- *
- * El mismo filtro que su gemela: por el territorio del *Tenedor*. Una Peregrina
- * que se movió de Diócesis sigue estando en la casa donde está.
- */
+/** Los Tenedores que tienen alguna imagen a cargo. */
 export async function getTenedoresConPeregrinaAction(): Promise<
   TenedorResueltoDTO[]
 > {
@@ -93,17 +62,8 @@ export async function getTenedoresConPeregrinaAction(): Promise<
 }
 
 /**
- * Qué imagen tiene cada Tenedor de una página — la columna «¿Tiene imagen?».
- *
- * Lleva Tenedores enteros y no ids sueltos, y eso no es ceremonia: el id de una
- * persona y el de un matrimonio viven en espacios distintos, así que un id solo
- * no dice contra qué columna buscarse. Mientras llevó ids de Misionero, la fila
- * de una pareja preguntaba por un id que no existe en `misionero` y la celda
- * contestaba «Ninguna» con la imagen adentro de la casa.
- *
- * La lista se parsea acá como todo lo demás, y viene topeada por el tamaño de
- * página: esto contesta por las filas que se están mostrando, no por un
- * territorio entero de una vez.
+ * Qué imagen tiene cada Tenedor de una página. Tenedores enteros, porque los ids
+ * de persona y de pareja son espacios distintos; topeado al tamaño de página.
  */
 export async function getTenenciasDeTenedoresAction(
   tenedores: unknown
@@ -117,31 +77,15 @@ const tenedoresDeUnaPaginaSchema = z
   .array(tenedorSchema)
   .max(FILAS_POR_PAGINA);
 
-/**
- * The two lists the stepped assignment flow needs, in one round trip.
- *
- * "Paso 1: Elegir Misionero" then "Paso 2: Elegir Imagen" — fetching them
- * together means the second step does not wait on a request when the first is
- * answered, which on a phone in a parish hall is the difference between one
- * pause and two.
- */
+/** The two lists the stepped assignment flow needs, in one round trip. */
 export async function getOpcionesParaAsignarAction(): Promise<{
   tenedores: TenedorDTO[];
   peregrinas: PeregrinaDTO[];
 }> {
   const actor = await getCurrentUser();
-  // Every Peregrina, not only the free ones: each carries its tenencia actual, so
-  // the flow can tell whoever is holding the phone that the image is out and who
-  // has it — and then close that period instead of refusing. Hiding held images
-  // would make "she passed it on to me" an unrepresentable sentence, which is user
-  // story 1.
-  //
-  // El roster colapsado y no `listAll`, que sigue contestando en personas: acá se
-  // ofrece **quién puede recibir una imagen**, y un Misionero casado no puede
-  // recibirla solo (ADR 0010). `asignar` lo rechaza igual, pero ofrecer una opción
-  // que siempre termina en un rechazo es peor bug que el rechazo — y ponerla en el
-  // picker es ponerla en el listado, que es la tercera fila que el Matrimonio vino
-  // a sacar.
+  // Held images too, so the flow can hand one on instead of refusing. The
+  // collapsed roster, not `listAll`: a married Misionero cannot receive one alone
+  // (ADR 0010).
   const [tenedores, peregrinas] = await Promise.all([
     MisioneroService.listFiltrados(actor, {}),
     PeregrinaService.listParaEntregar(actor),
@@ -247,14 +191,7 @@ function revalidarTenencia(
   revalidarTenedor(tenedor);
 }
 
-/**
- * La página del Tenedor, sea de quién sea.
- *
- * Para un Matrimonio se invalidan **también** las de los dos cónyuges: cada
- * persona tiene su propia página, y lo que muestra de lo que tiene a cargo ahora
- * pasa por la pareja. Invalidar sólo `/misionero/<matrimonio>` dejaría las dos
- * páginas de las personas mostrando lo de ayer.
- */
+/** La página del Tenedor y, para un Matrimonio, también las de los dos cónyuges. */
 function revalidarTenedor(tenedor: TenedorResueltoDTO): void {
   if (tenedor.tipo === "persona") {
     revalidatePath(`/misionero/${tenedor.id}`);

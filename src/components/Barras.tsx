@@ -5,15 +5,12 @@ import Link from "next/link";
  *
  * The chart every rule in this project points at. Each row is a real HTML label
  * and a real number, and the bar underneath is decoration for the number rather
- * than the other way round. That is what "labelled with values directly" means
- * in story 22: nobody estimates a quantity off an axis, and there is no axis to
- * estimate off.
+ * than the other way round. Nobody estimates a quantity off an axis, and there is
+ * no axis to estimate off.
  *
  * **No legend, and no colour encoding at all.** Every bar is the same ink, so
- * story 23 is satisfied by construction rather than by choosing distinguishable
- * hues — a palette of seven colours for seven Regiones is seven things to look up
- * and, for roughly one man in twelve, some of them are the same colour. The
- * category is written where the bar is.
+ * nobody depends on hue: for roughly one man in twelve, some colours of a palette
+ * are the same colour. The category is written where the bar is.
  *
  * Why the bar is an `<svg>` and not a `<div>` with a width: a proportional width
  * is a computed value, and the only ways to apply one are `style={{}}` — which
@@ -37,7 +34,7 @@ export interface Barra {
    */
   detalle?: string;
   valor: number;
-  /** Where the figure leads — story 21. Omit for a category with no list. */
+  /** Where the figure leads. Omit for a category with no list. */
   href?: string;
 }
 

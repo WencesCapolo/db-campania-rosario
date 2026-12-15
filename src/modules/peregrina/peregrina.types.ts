@@ -17,12 +17,7 @@ import { fechaDeConsagracionSchema } from "@/lib/consagracion";
 
 // ── Estados ───────────────────────────────────────────────────────────────────
 
-/**
- * The Estados a Usuario may choose. `inactiva` is missing on purpose: records
- * already carry it and keep displaying it, but nothing new is entered as
- * `inactiva`, so each one gets corrected knowingly rather than rewritten by a
- * migration that would have to guess what the person meant.
- */
+/** The Estados a Usuario may choose. `inactiva` is readable, never entered. */
 export const ESTADOS_SELECCIONABLES = [
   "activa",
   "en_reparacion",
@@ -39,18 +34,7 @@ export const ESTADO_LABELS: Record<PeregrinaEstado, string> = {
 
 // ── Modalidades ───────────────────────────────────────────────────────────────
 
-/**
- * The Campaña's own names for its apostolates.
- *
- * A `Record<Modalidad, string>` rather than a lookup with a fallback, so adding
- * a Modalidad to the enum and forgetting to name it is a type error rather than
- * a screen that renders "SOR".
- *
- * There is no `MODALIDADES_SELECCIONABLES` beside it, unlike Estado: every
- * Modalidad here is one somebody may choose. The two placeholder values that
- * were not real apostolates were removed from the enum outright in migration
- * 0006, so there is nothing to exclude.
- */
+/** A `Record`, so a Modalidad added to the enum without a name is a type error. */
 export const MODALIDAD_LABELS: Record<Modalidad, string> = {
   MIS: "Misioneritos",
   FAM: "Familias",
@@ -79,34 +63,13 @@ export const TIPO_LABELS: Record<PeregrinaTipo, string> = {
 };
 
 // ── DTO (what the UI receives) ────────────────────────────────────────────────
-// The territory arrives resolved: full names rather than abbreviations, with
-// Provincia and Región already traversed so that no caller has to do it and
-// get it wrong.
 
-/**
- * Who has the image right now, resolved to a name so a list can render it — one
- * Misionero, or one Matrimonio (ADR 0010).
- *
- * Read off Peregrina's two denormalised pointers rather than the open
- * Asignación, so that a list of two hundred rows costs a handful of joins and
- * not two hundred. `deBaja` travels with it because a Misionero given de baja
- * still shows up as the holder — that pairing is exactly what the guard on
- * `MisioneroService.darDeBaja` prevents, so seeing it means something went
- * wrong.
- *
- * Es el mismo tipo que lleva una Asignación: la pregunta «quién la tiene» tiene
- * una sola forma de respuesta, la conteste el puntero o el período. Ver
- * `lib/tenedor.ts` para por qué el tipo vive donde vive.
- */
+/** Who has the image right now: one Misionero or one Matrimonio (ADR 0010). */
 export type { TenedorResueltoDTO, PersonaDeTenedorDTO } from "@/lib/tenedor";
 
 export interface PeregrinaDTO {
   id: string;
-  /**
-   * What identifies the image: its Código if it has one, its Numeración anterior
-   * if not — ADR 0012. Every screen and every message shows this one, so none of
-   * them decides the precedence on its own.
-   */
+  /** Its Código if it has one, its Numeración anterior if not (ADR 0012). */
   identificacion: string;
   /** Null while the image only carries what was written on it before. */
   codigo: string | null;
@@ -130,12 +93,8 @@ export interface PeregrinaDTO {
 }
 
 /**
- * The Identificación of an image, from its two columns — the TypeScript twin of
- * `IDENTIFICACION` in the repository, for a row already in hand.
- *
- * Throws rather than falling back to an empty string: the check
- * `peregrina_tiene_identificacion` makes the case unreachable, and a blank where
- * an image's name should be is worse than an error somebody reports.
+ * The TypeScript twin of `IDENTIFICACION`. Throws rather than returning a blank:
+ * the check `peregrina_tiene_identificacion` makes the case unreachable.
  */
 export function identificacionDe(p: {
   codigo: string | null;
@@ -148,19 +107,10 @@ export function identificacionDe(p: {
   return identificacion;
 }
 
-/** Five since ADR 0019, which rewrote every Código that had four. */
+/** ADR 0019. */
 const CIFRAS_DEL_NUMERO = 5;
 
-/**
- * Composes a Código: `[Provincia Modalidad Número]`, e.g. "CBA JOV 00001".
- *
- * The abbreviation comes from the Provincia reference record, so an Asesor
- * Nacional can add a Provincia without a deployment. Existing Códigos are never
- * regenerated — a Código is physically written on the image.
- *
- * Here and not in the service because two of them compose one: the alta, and
- * a planilla that registers images in bulk (ADR 0017). One format, one place.
- */
+/** `[Provincia Modalidad Número]`, e.g. "CBA JOV 00001" — shared by the alta and a planilla. */
 export function componerCodigo(
   abreviatura: string,
   modalidad: Modalidad,
@@ -181,13 +131,8 @@ export function normalizarCodigo(texto: string): string {
 }
 
 // ── Inputs ────────────────────────────────────────────────────────────────────
-// Three territory fields became one choice. Provincia and Región follow from
-// the Diócesis/Localidad, so a contradictory combination is unrepresentable.
 
-/**
- * Lo que una imagen ya tenía escrito, tal como se lee — ADR 0012. Sin formato,
- * porque se escribieron de varias formas y ninguna se puede interpretar.
- */
+/** Lo que una imagen ya tenía escrito, tal como se lee, sin formato (ADR 0012). */
 export const numeracionAnteriorSchema = z
   .string()
   .trim()
@@ -195,11 +140,8 @@ export const numeracionAnteriorSchema = z
   .max(40, "La numeración puede tener hasta 40 caracteres.");
 
 /**
- * The número of a Código, typed by hand — ADR 0013. The Provincia and the
- * Modalidad still come from the image, so only the número is written; it is
- * padded to five digits, which is why it stops at 99999 (ADR 0019). Nothing checks that it
- * follows the previous one: the one rule is that the Código it makes is not
- * already taken, and only the service can know that.
+ * The número of a Código, typed by hand (ADR 0013); five digits, so it stops at
+ * 99999 (ADR 0019). Whether the Código is taken only the service can know.
  */
 export const numeroDeCodigoSchema = z
   .number({ message: "El número tiene que ser un número entero." })
@@ -208,10 +150,8 @@ export const numeroDeCodigoSchema = z
   .max(99999, "El número puede tener hasta cinco cifras.");
 
 /**
- * The alta. With `numero`, the Código is made from it; without it and without
- * `numeracionAnterior`, the system takes the next free número, as it always
- * has; with only `numeracionAnterior`, the image is registered by what it
- * already carries and no Código is made — ADR 0012.
+ * With `numero`, the Código is made from it; with only `numeracionAnterior`, no
+ * Código is made (ADR 0012); with neither, the next free número is taken.
  */
 export const createPeregrinaSchema = z.object({
   numeracionAnterior: numeracionAnteriorSchema.optional(),
@@ -227,14 +167,8 @@ export const createPeregrinaSchema = z.object({
 });
 
 /**
- * A correction to an image already registered — everything but who has it,
- * which only an Asignación changes.
- *
- * `numero` and `numeracionAnterior` take null to mean "remove it", and the
- * service refuses the combination that would leave the image with neither.
- * A new `numero` is composed with the Provincia and Modalidad the image ends up
- * with; leaving `numero` out leaves the Código exactly as it is written, even
- * when the territory or the Modalidad change — ADR 0013.
+ * Everything but who has it. Null removes `numero` or `numeracionAnterior`; a
+ * Código is recomposed only when `numero` changes (ADR 0013).
  */
 export const updatePeregrinaSchema = z.object({
   tipo: z.enum(peregrinaTipoEnum.enumValues).optional(),
@@ -253,22 +187,11 @@ export type CreatePeregrinaInput = z.infer<typeof createPeregrinaSchema>;
 export type UpdatePeregrinaInput = z.infer<typeof updatePeregrinaSchema>;
 
 // ── Filtros ───────────────────────────────────────────────────────────────────
-// One definition, shared by the tablero and by the listados. The vocabulary and
-// the behaviour cannot diverge between screens because there is nothing to keep
-// in step: both parse the same schema out of the same address.
-//
-// It lives in peregrina because peregrina owns four of the six dimensions —
-// Estado, Modalidad, Tipo and Identificación. Territory is a foreign key and a Región,
-// both of which this module already reads.
+// One definition, shared by the tablero and by the listados.
 
 /**
- * Whether an image is in somebody's charge right now.
- *
- * Read off los dos punteros denormalizados — `libre` es que **ninguno** de los
- * dos esté puesto (ADR 0010) —, y por lo tanto *no* es la misma pregunta que
- * "nunca se asignó", que es un anti-join contra Asignación y vive en
- * `AsignacionRepository`. Una imagen entregada y devuelta es `libre` acá y no
- * está en la lista de las nunca asignadas.
+ * Whether an image is in somebody's charge right now — not "nunca se asignó",
+ * which is an anti-join in `AsignacionRepository`.
  */
 export const TENENCIAS = ["libre", "asignada"] as const;
 export type Tenencia = (typeof TENENCIAS)[number];
@@ -279,27 +202,13 @@ export const TENENCIA_LABELS: Record<Tenencia, string> = {
 };
 
 /**
- * The filters, validated. Every field optional: absent means "no restriction",
- * which is what an empty picker means to somebody reading the screen.
- *
- * Estado accepts the full enum rather than `ESTADOS_SELECCIONABLES`. `inactiva`
- * is excluded from *entry* and from the control, but a record carrying it has to
- * stay reachable — a filter that refused the value would make those records
- * unreadable rather than merely unwritable.
+ * Absent means "no restriction". Estado takes the full enum, so a record still
+ * carrying `inactiva` stays reachable.
  */
 export const filtrosDeInventarioSchema = filtrosTerritorialesSchema.extend({
   /** The Código or the Numeración anterior — either one finds the image. */
   identificacion: z.string().trim().min(1).max(40).optional(),
-  /**
-   * El nombre de quien la tiene ahora — no un id.
-   *
-   * Es texto y no un selector de Misionero a propósito: quien pregunta "¿quién
-   * tenía la de Álvarez?" tiene el apellido en la cabeza, no un id, y un selector
-   * de todos los Misioneros de una Diócesis es una lista de cientos. Se resuelve
-   * contra la tenencia *actual* — el puntero denormalizado — así que responde
-   * "quién la tiene", nunca "quién la tuvo alguna vez": eso es historia y vive en
-   * Asignación.
-   */
+  /** El nombre de quien la tiene *ahora*, tipeado; quién la tuvo vive en Asignación. */
   misionero: z.string().trim().min(1).max(80).optional(),
   estado: z.enum(peregrinaEstadoEnum.enumValues).optional(),
   modalidad: z.enum(modalidadEnum.enumValues).optional(),
@@ -322,16 +231,8 @@ export const CLAVES_DE_FILTRO = [
 ] as const satisfies readonly (keyof FiltrosDeInventario)[];
 
 /**
- * Filters as they arrive from the address — lenient, and deliberately so.
- *
- * A value that is not a member of its enum is *dropped*: `?estado=activva` is a
- * typo or a stale link, and refusing the whole screen over one is worse than
- * ignoring it. A territory id is passed through as it came: an id that names no
- * Diócesis simply matches nothing.
- *
- * The strict schema still runs at the router boundary. This narrows `unknown`
- * from a query string down to something the schema can accept; it is not a
- * substitute for parsing.
+ * Lenient: a value outside its enum is a typo and is dropped. The strict schema
+ * still runs at the router boundary.
  */
 export function filtrosDesdeParams(
   params: Record<string, string | string[] | undefined>,
@@ -384,10 +285,7 @@ export function hayFiltros(filtros: FiltrosDeInventario): boolean {
   return CLAVES_DE_FILTRO.some((clave) => filtros[clave] !== undefined);
 }
 
-/**
- * The filters as a query string — how a figure on the tablero links to the
- * records behind it (story 21) and how a filtered view gets shared (story 20).
- */
+/** The filters as a query string, for a tablero figure's link or a shared view. */
 export function comoQueryString(filtros: FiltrosDeInventario): string {
   const params = new URLSearchParams();
   for (const clave of CLAVES_DE_FILTRO) {

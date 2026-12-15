@@ -10,8 +10,8 @@ import Link from "next/link";
  *
  * The floor is in here rather than in each caller: `min-h-12` is 54px at an 18px
  * root, over the 48px a thumb needs, and every variant carries a visible border
- * so a button looks like a button without being hovered — story 6, and the
- * reason there is no ghost variant.
+ * so a button looks like a button without being hovered, which is
+ * why there is no ghost variant.
  *
  * The focus ring comes from the `:focus-visible` rule in globals.css and is
  * deliberately not repeated here. One definition, no drift.

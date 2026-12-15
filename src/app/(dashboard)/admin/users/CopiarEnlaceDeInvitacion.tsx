@@ -8,7 +8,7 @@ import { enlaceDeInvitacion } from "@/lib/auth/buzon";
  * El Enlace de invitación, para copiarlo de un gesto.
  *
  * Es la pantalla de entrar con el Buzón ya escrito, y nada más: no lleva token, no
- * da acceso y no vence (historia 26). Quien invita lo manda por donde ya le habla a
+ * da acceso y no vence. Quien invita lo manda por donde ya le habla a
  * esa persona — WhatsApp, casi siempre — y del otro lado nadie tipea una dirección
  * de correo que tiene que salir carácter por carácter igual a la guardada.
  *

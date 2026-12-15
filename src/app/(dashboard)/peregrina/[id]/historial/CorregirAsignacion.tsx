@@ -25,15 +25,9 @@ import type { AsignacionDTO } from "@/modules/asignacion/asignacion.types";
 import type { TenedorDTO } from "@/modules/misionero/matrimonio.types";
 
 /**
- * Corregir un período mal cargado — historia 17.
- *
- * `AsignacionService.corregir` shipped in issue #3 with a full test suite and no
- * caller, which made it the largest tested-but-unreachable surface left. The
- * mistake it exists for is ordinary: the wrong Misionero picked from a list of
- * names that look alike, or a date typed as the day somebody got round to
- * recording it rather than the day the image actually changed hands. Without this
- * the only remedies were to leave the record wrong or to open a second Asignación
- * that contradicts it.
+ * Corregir un período mal cargado: the wrong Misionero picked from names that look
+ * alike, or a date typed as the day it was recorded rather than the day the image
+ * changed hands.
  *
  * An edit, never a deletion, and never a silent one. The repository stamps
  * `corregidaAt` on every path, and the historial page renders it — a record that

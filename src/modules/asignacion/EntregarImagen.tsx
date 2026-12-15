@@ -20,22 +20,12 @@ import type { PeregrinaDTO } from "@/modules/peregrina/peregrina.types";
 import { opcionDePeregrina } from "@/modules/peregrina/OpcionDePeregrina";
 
 /**
- * Entregar una imagen desde la ficha de quien la recibe, en un diálogo.
+ * Entregar una imagen desde la ficha de quien la recibe, en un diálogo: el
+ * Tenedor ya está elegido. Elige entre `asignar` y `entregar` según la imagen
+ * esté libre o afuera, y dice de quién se cierra el período antes de cerrarlo.
  *
- * Llegar a «Entregarle una imagen» desde la ficha de alguien y caer en
- * `/asignacion/new` obligaba a buscar de nuevo a la persona de cuya ficha se
- * venía. Acá el Tenedor ya está elegido —es la ficha—, así que de los tres pasos
- * del flujo queda uno: elegir la imagen, y en la misma pantalla lo que va a pasar
- * y las notas. Igual que el flujo, elige entre `asignar` y `entregar` según la
- * imagen esté libre o afuera, y dice de quién se cierra el período antes de
- * cerrarlo.
- *
- * Si la imagen no está registrada, se registra desde acá: «No está en la lista»
- * cambia el diálogo al alta —los mismos `CamposDePeregrina`, con el territorio
- * de quien la recibe ya puesto— y al guardar vuelve con ella elegida. Son dos
- * acciones y no una transacción, como en el alta del Misionero: una imagen
- * registrada y no entregada es un estado válido, y el cambio de tenencia sigue
- * pasando sólo por `AsignacionService`.
+ * Registrar una imagen nueva desde acá son dos acciones y no una transacción:
+ * una imagen registrada y no entregada es un estado válido.
  *
  * La ficha es un componente de servidor: le pasa sólo datos, nunca una función.
  */

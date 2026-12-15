@@ -10,19 +10,10 @@ import {
 } from "./misionero.types";
 import { filtrosDeMisioneroSchema } from "./misionero.types";
 import type { ActionResult, MisioneroDTO } from "./misionero.types";
-// The listado answers in Tenedores now — a person, or the household that
-// replaces two of them (ADR 0010). The single-record actions still answer in
-// people, because a Misionero is still a Misionero.
+// The listado answers in Tenedores (ADR 0010); single-record actions in people.
 import type { TenedorDTO } from "./matrimonio.types";
 import { aResultado } from "@/lib/errors";
 import { paginaSchema, type Pagina } from "@/lib/paginacion";
-
-/**
- * MisioneroRouter — Next.js server actions
- *
- * Responsibility: resolve the Actor, parse input with Zod, delegate, revalidate,
- * and map thrown domain errors onto a result. No business logic lives here.
- */
 
 export async function getMisioneroByIdAction(id: string): Promise<MisioneroDTO> {
   const actor = await getCurrentUser();
@@ -92,15 +83,7 @@ export async function addResumenAnualAction(
   return result;
 }
 
-/**
- * Gives a Misionero de baja — user stories 12 to 15.
- *
- * There is no delete action, and there is no `assignPeregrinaAction` either. The
- * first would destroy the history; the second was the pointer-and-overwrite
- * mechanism Asignación replaces, and leaving it would have been a second,
- * unguarded way to change charge. Charge changes through
- * `asignacion.router.ts` — nowhere else.
- */
+/** Gives a Misionero de baja. There is no delete: it would destroy the history. */
 export async function darDeBajaMisioneroAction(
   id: string
 ): Promise<ActionResult<MisioneroDTO>> {
@@ -129,13 +112,7 @@ export async function reactivarMisioneroAction(
   return result;
 }
 
-/**
- * The listado's one read — territory filters plus the name search.
- *
- * Parsed here, at the boundary, so nothing invalid reaches the service. The
- * territorial half is the shared schema: the same `?diocesisLocalidadId=` that
- * filters the tablero filters this list.
- */
+/** The listado's one read — territory filters plus the name search. */
 export async function getMisionerosFiltradosAction(
   filtros: unknown
 ): Promise<TenedorDTO[]> {
@@ -144,7 +121,7 @@ export async function getMisionerosFiltradosAction(
   return MisioneroService.listFiltrados(actor, parsed);
 }
 
-/** The same read, one page at a time — story 23 of the interface issue. */
+/** The same read, one page at a time. */
 export async function getMisionerosPaginadosAction(
   filtros: unknown,
   pagina: unknown

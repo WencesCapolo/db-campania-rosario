@@ -9,11 +9,9 @@ import AreaDeTexto from "@/components/AreaDeTexto";
 import Mensaje from "@/components/Mensaje";
 
 /**
- * Registrar que una Peregrina volvió, sin entregarla a nadie más — historia 3.
- *
- * A separate control from the assignment flow because it is a different fact: the
- * image is held centrally now. The previous system could only express this by
- * blanking a pointer, which read as "never had a Misionero".
+ * Registrar que una Peregrina volvió, sin entregarla a nadie más. A separate
+ * control from the assignment flow because it is a different fact: the image is
+ * held centrally now.
  *
  * This was the hand-rolled `<dialog>` that `Dialogo` was generalised from, which
  * is why it is rewritten onto it rather than restyled. Two things it could not

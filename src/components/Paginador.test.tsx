@@ -6,9 +6,8 @@ import { tamanioDelObjetivo, violacionesDeAxe } from "@/test/accesibilidad";
 /**
  * El paginador, medido en un teléfono.
  *
- * Story 23 asks for long lists in manageable pages, and stories 3 and 6 decide
- * what the control may look like: a thumb-sized target that looks like a control
- * before it is touched. A strip of nine page numbers meets neither, which is why
+ * The control must be a thumb-sized target that looks like a control before it
+ * is touched. A strip of nine page numbers is not, which is why
  * this is two directions and a sentence — and why the assertion here is about
  * sizes and names rather than about markup.
  *

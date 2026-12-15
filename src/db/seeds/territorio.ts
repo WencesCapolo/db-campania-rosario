@@ -15,19 +15,8 @@ import type { CurrentUser } from "@/modules/user/user.types";
 
 /**
  * Seeds the 24 Provincias with the abbreviations Códigos are built from.
- *
- * Idempotent and non-destructive: a Provincia that already exists keeps its
- * name and its Región, because a real installation's mapping came from its own
- * data and is more trustworthy than the best-effort table shipped here. Only
- * the abbreviation is corrected, and only where the existing one was the
- * three-letter placeholder migration 0001 invented.
- *
- * Takes the Actor it runs as, like every other write in the codebase. A seed has
- * no Usuario behind it, and ADR 0001 asks that this be visible at the call
- * site rather than implied by a missing argument — hence `ACTOR_DE_SISTEMA`
- * spelled out below instead of no argument at all.
- *
- * Run with: pnpm db:seed
+ * Idempotent: an existing Provincia keeps its name and Región; only a
+ * placeholder abbreviation is corrected. Run with: pnpm db:seed
  */
 export function seedTerritorio(actor: CurrentUser): Promise<{
   creadas: number;
@@ -78,16 +67,9 @@ async function sembrar(actor: CurrentUser) {
 }
 
 /**
- * The Diócesis and Localidades, hung off the Provincias just seeded.
- *
- * Idempotent in the same way and for the same reason: an installation that
- * already has territories keeps them exactly as they are, including any Región
- * somebody corrected in the app. This only ever fills in what is missing, so
- * running it twice is a no-op and running it on a live database cannot
- * overwrite local knowledge with the contents of a spreadsheet.
- *
- * Names are matched through `territorio_normalizar`, the same SQL function
- * migration 0001 uses, so "Córdoba" and "Cordoba " are one Provincia.
+ * The Diócesis and Localidades, hung off the Provincias just seeded. Only fills
+ * in what is missing, so existing territories keep any Región corrected in the
+ * app. Names match through `territorio_normalizar`: "Córdoba" = "Cordoba ".
  */
 async function seedDiocesis(): Promise<number> {
   let creadas = 0;

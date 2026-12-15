@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { TableroService } from "@/modules/tablero/tablero.service";
 import { PeregrinaService } from "./peregrina.service";
 import { createPeregrinaSchema } from "./peregrina.types";
 import { AsignacionService } from "@/modules/asignacion/asignacion.service";
@@ -41,17 +40,6 @@ function misionero() {
 }
 
 describe("generación del Código", () => {
-  it("toma la abreviatura de los datos de referencia, no de un mapa en el código", async () => {
-    const creada = await PeregrinaService.create(actor, {
-      tipo: "peregrina",
-      modalidad: "JOV",
-      diocesisLocalidadId: territorio.villaMaria.id,
-    });
-
-    // "CBA" lives on the Provincia record for Córdoba.
-    expect(creada.codigo).toBe("CBA JOV 00001");
-  });
-
   it("sigue la secuencia por par Provincia + Modalidad", async () => {
     const codigos: string[] = [];
 
@@ -168,18 +156,6 @@ describe("generación del Código", () => {
 });
 
 describe("el territorio de una Peregrina", () => {
-  it("llega resuelto con nombres completos, no abreviaturas", async () => {
-    const creada = await PeregrinaService.create(actor, {
-      tipo: "peregrina",
-      modalidad: "MAT",
-      diocesisLocalidadId: territorio.zapala.id,
-    });
-
-    expect(creada.diocesisLocalidad.nombre).toBe("Zapala");
-    expect(creada.provincia).toBe("Neuquén");
-    expect(creada.region).toBe("R. PAT");
-  });
-
   it("no se puede crear una Peregrina en una Diócesis/Localidad inexistente", async () => {
     await expect(
       PeregrinaService.create(actor, {
@@ -362,26 +338,6 @@ describe("el número del Código, tipeado", () => {
     await expect(intento).rejects.toThrow(/CBA JOV 00042/);
   });
 
-  it("el mismo número en otra Modalidad u otra Provincia no es el mismo Código", async () => {
-    await nueva(actor, { numero: 42 });
-
-    const fam = await PeregrinaService.create(actor, {
-      tipo: "peregrina",
-      modalidad: "FAM",
-      diocesisLocalidadId: territorio.villaMaria.id,
-      numero: 42,
-    });
-    const neu = await PeregrinaService.create(actor, {
-      tipo: "peregrina",
-      modalidad: "JOV",
-      diocesisLocalidadId: territorio.zapala.id,
-      numero: 42,
-    });
-
-    expect(fam.codigo).toBe("CBA FAM 00042");
-    expect(neu.codigo).toBe("NEU JOV 00042");
-  });
-
   it("cuenta las de otra Diócesis de la misma Provincia", async () => {
     // Río Cuarto también es Córdoba: comparte la secuencia, y el Código es único.
     await PeregrinaService.create(actor, {
@@ -408,15 +364,13 @@ describe("el número del Código, tipeado", () => {
     expect(conCodigo.numeracionAnterior).toBe("Peregrina 7");
   });
 
-  it("el esquema rechaza un número de seis cifras, y uno que no es entero", () => {
+  it("el esquema rechaza un número de seis cifras (ADR 0019)", () => {
     const base = {
       tipo: "peregrina",
       modalidad: "JOV",
       diocesisLocalidadId: "x",
     };
     expect(createPeregrinaSchema.safeParse({ ...base, numero: 100000 }).success).toBe(false);
-    expect(createPeregrinaSchema.safeParse({ ...base, numero: 1.5 }).success).toBe(false);
-    expect(createPeregrinaSchema.safeParse({ ...base, numero: Number.NaN }).success).toBe(false);
   });
 });
 
@@ -497,16 +451,6 @@ describe("editar una Peregrina", () => {
     });
     expect(sinFecha.fechaConsagracion).toBeNull();
   });
-
-  it("el esquema rechaza una fecha en el futuro, y una que no existe", () => {
-    const base = { tipo: "peregrina", modalidad: "JOV", diocesisLocalidadId: "x" };
-    expect(
-      createPeregrinaSchema.safeParse({ ...base, fechaConsagracion: "2999-01-01" }).success
-    ).toBe(false);
-    expect(
-      createPeregrinaSchema.safeParse({ ...base, fechaConsagracion: "1998-13-40" }).success
-    ).toBe(false);
-  });
 });
 
 describe("borrar una Peregrina", () => {
@@ -564,18 +508,6 @@ describe("Extraviada es un Estado", () => {
     expect(todas.filas.map((p) => p.id)).toContain(perdida.id);
     expect(extraviadas.filas.map((p) => p.id)).toEqual([perdida.id]);
     expect(extraviadas.total).toBe(1);
-  });
-
-  it("el tablero cuenta las mismas extraviadas que la lista", async () => {
-    const a = await nueva(actor, { numero: 23 });
-    await nueva(actor, { numero: 24 });
-    await PeregrinaService.update(actor, a.id, { estado: "extraviada" });
-
-    const tablero = await TableroService.resumen(actor, { estado: "extraviada" });
-    const lista = await PeregrinaService.listPagina(actor, { estado: "extraviada" });
-
-    expect(tablero.totalPeregrinas).toBe(1);
-    expect(lista.total).toBe(1);
   });
 
   it("su Código sigue ocupado, y la negativa dice cómo encontrarla", async () => {

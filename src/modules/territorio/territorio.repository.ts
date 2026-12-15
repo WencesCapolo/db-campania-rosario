@@ -11,36 +11,18 @@ import type {
 import { misionero } from "@/modules/misionero/misionero.schema";
 import { peregrina } from "@/modules/peregrina/peregrina.schema";
 
-/**
- * A Diócesis/Localidad never travels without its Provincia — the Provincia and
- * Región are derived by traversal, so a row on its own is only half a territory.
- */
+/** A Diócesis/Localidad never travels without its Provincia. */
 export interface DiocesisLocalidadConProvincia {
   diocesis: DiocesisLocalidadRow;
   provincia: ProvinciaRow;
 }
 
-/**
- * TerritorioRepository
- *
- * Responsibility: raw database access for the territory reference tables.
- * No business logic. No permission checks. Excludes rows given de baja unless
- * asked otherwise.
- */
 export class TerritorioRepository {
   // ── Provincia ───────────────────────────────────────────────────────────────
 
   /**
-   * Provincias, optionally those that reach into a given Región.
-   *
-   * "In a Región" is no longer a column on this table — Región belongs to the
-   * Diócesis/Localidad, because the Campaña's regions cut across provincial
-   * borders. So a Provincia is in a Región when at least one of its
-   * Diócesis is, which makes Santa Fe answer to both NEA and CENTRO. That is
-   * the right answer and the reason the column moved.
-   *
-   * The join is only added when filtering. Without it this is the plain list,
-   * and joining unconditionally would duplicate a Provincia once per Diócesis.
+   * Provincias, optionally those with at least one Diócesis in a Región. The
+   * join only when filtering: otherwise it duplicates a Provincia per Diócesis.
    */
   static async findProvincias(
     opts: { incluirBajas?: boolean; region?: Region } = {}
@@ -195,18 +177,8 @@ export class TerritorioRepository {
   }
 
   // ── Uso ─────────────────────────────────────────────────────────────────────
-  // How many live records point at a territory. Drives both the "are you sure"
-  // count and the guard that refuses to give a referenced territory de baja.
-  //
-  // "Live" gained a meaning in issue #3. Before soft delete existed these counted
-  // every row, and left alone they would have kept counting records given de baja
-  // — so a Diócesis whose whole inventory had been retired could never be retired
-  // itself, and the guard would refuse forever with a count of things nobody can
-  // see. A retired record is not a reference worth protecting; its Asignaciones
-  // still resolve either way, because nothing is ever destroyed.
-  //
-  // Peregrinas count every row: they have no baja (ADR 0014). A Diócesis with
-  // images filed in it is retired after they are moved or borradas.
+  // How many live records point at a territory. Misioneros de baja do not
+  // count; Peregrinas count every row, since they have no baja (ADR 0014).
 
   static async countUsoDiocesisLocalidad(
     id: string

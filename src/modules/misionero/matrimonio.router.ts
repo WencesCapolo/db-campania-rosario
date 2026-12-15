@@ -11,16 +11,7 @@ import {
 import type { ActionResult } from "./misionero.types";
 import { aResultado } from "@/lib/errors";
 
-/**
- * MatrimonioRouter — Next.js server actions
- *
- * Responsibility: resolve the Actor, parse input with Zod, delegate, revalidate,
- * and map thrown domain errors onto a result. No business logic lives here.
- *
- * `/misionero` is revalidated by every write, not only `/matrimonio`: a couple
- * *is* a row of the Misionero roster, and its two spouses are two rows that stop
- * being there. Entering a Matrimonio changes that list by three.
- */
+/** Every write revalidates `/misionero` too: a couple is a row of that roster. */
 
 export async function getMatrimonioByIdAction(
   id: string
@@ -67,13 +58,7 @@ export async function updateMatrimonioAction(
   return result;
 }
 
-/**
- * Ends a Matrimonio.
- *
- * There is no delete action, for the reason there is none for a Misionero:
- * destroying the row would destroy the answer to "who had this image", which is
- * what every closed Asignación pointing here is for.
- */
+/** Ends a Matrimonio. There is no delete: closed Asignaciones point here. */
 export async function darDeBajaMatrimonioAction(
   id: string
 ): Promise<ActionResult<MatrimonioDTO>> {

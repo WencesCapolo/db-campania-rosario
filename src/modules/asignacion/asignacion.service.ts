@@ -20,9 +20,6 @@ import type { PeregrinaConTerritorio } from "@/modules/peregrina/peregrina.repos
 import { identificacionDe } from "@/modules/peregrina/peregrina.types";
 import { MatrimonioRepository } from "@/modules/misionero/matrimonio.repository";
 import { MisioneroRepository } from "@/modules/misionero/misionero.repository";
-// ↑ Un repositorio de otro módulo, río arriba, para una guarda entre entidades:
-//   exactamente la forma que ADR 0004 permite y la única que no arma un ciclo.
-//   Nunca el service.
 import {
   valorDeTenedor,
   type Tenedor,
@@ -44,24 +41,9 @@ import {
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
 /**
- * AsignacionService
- *
- * Responsibility: the chain of custody. Who has which Peregrina, who had it
- * before, and the one rule that makes the answer trustworthy —
- *
- *   **A Peregrina has at most one open Asignación.**
- *
- * Enforced here and, independently, by a partial unique index on open rows, so a
- * concurrent double-assignment fails at the storage layer instead of racing. Both
- * halves matter: the service gives a person a sentence they can act on, the index
- * gives the data a guarantee no amount of concurrency can talk it out of.
- *
- * There is deliberately no matching rule on the Misionero side. A Misionero may
- * have several Peregrinas at once (settled with the Campaña on 2026-07-25).
- *
- * Every method takes the Actor first — ADR 0001. Every write checks the
- * Modalidad of the image it moves (ADR 0016); an Asignación has no Modalidad of
- * its own, so it is its Peregrina's.
+ * The chain of custody. A Peregrina has at most one open Asignación — checked here
+ * for a sentence a person can act on, and by a partial unique index against races.
+ * A Tenedor may hold several at once. An Asignación's Modalidad is its Peregrina's.
  */
 export class AsignacionService {
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -84,8 +66,7 @@ export class AsignacionService {
       abiertaAt: a.abiertaAt,
       cerradaAt: a.cerradaAt,
       abierta: a.cerradaAt === null,
-      // The interval, not a verdict about it. What counts as "has not changed
-      // hands recently" is still unanswered, so the screen draws that line.
+      // The interval, not a verdict: the screen draws the "estancada" line.
       diasEnCargo: Math.max(
         0,
         Math.floor((fin.getTime() - a.abiertaAt.getTime()) / MS_POR_DIA)
@@ -168,20 +149,8 @@ export class AsignacionService {
   }
 
   /**
-   * **Un Misionero casado nunca tiene una imagen solo** — ADR 0010.
-   *
-   * Si un cónyuge pudiera recibirla por su cuenta tendría que aparecer en el
-   * picker, y aparecer en el picker es aparecer en el listado: el Matrimonio
-   * pasaría a ser una tercera fila al lado de las dos que vino a reemplazar.
-   *
-   * `MatrimonioRepository` es un repositorio río arriba y se lee para una guarda
-   * entre entidades — la forma que ADR 0004 permite. No hay ninguna restricción
-   * de storage detrás de esto, igual que «un Misionero puede tener varias
-   * Peregrinas a la vez» (2026-07-25): es una regla de negocio y vive acá.
-   *
-   * La corre `asignar` y también `entregar`. ADR 0010 nombra sólo `asignar`
-   * porque es la puerta que se discutió, pero las dos abren un período: una
-   * regla que cuida una sola de las dos puertas no es una regla.
+   * Un Misionero casado nunca tiene una imagen solo (ADR 0010). Regla de negocio
+   * sin restricción de storage; la corre toda puerta que abre un período.
    */
   private static async exigirQueNoEsteCasado(tenedor: Tenedor): Promise<void> {
     if (tenedor.tipo !== "persona") return;
@@ -189,9 +158,7 @@ export class AsignacionService {
     const casado = await MatrimonioRepository.deMisionero(tenedor.id);
     if (!casado) return;
 
-    // El nombre de la pareja sale del repositorio propio, resuelto: la fila de
-    // `matrimonio` tiene dos ids y ningún nombre, y la negativa tiene que decir
-    // a quién elegir en lugar de a quién no.
+    // La negativa nombra a la pareja, para decir a quién elegir.
     const pareja = await AsignacionRepository.findTenedor({
       tipo: "matrimonio",
       id: casado.id,
@@ -210,33 +177,20 @@ export class AsignacionService {
   // ── Reads ──────────────────────────────────────────────────────────────────
 
   /**
-   * The full chain of custody for a Peregrina, oldest first — user stories 4, 5
-   * and 6.
-   *
-   * For an Extraviada Peregrina the last entry is still open, on purpose: that is
-   * the answer to "who had it", and closing it would delete the only lead anybody
-   * has.
+   * The full chain of custody, oldest first. For an Extraviada the last entry
+   * stays open on purpose: it is the answer to "who had it".
    */
   static async historialDePeregrina(
     actor: CurrentUser,
     peregrinaId: string
   ): Promise<AsignacionDTO[]> {
-    // Refused before it is empty: a Peregrina that does not exist has no
-    // historial, rather than an empty one.
     await AsignacionService.exigirPeregrina(actor, peregrinaId, "AsignacionService.historialDePeregrina");
 
     const rows = await AsignacionRepository.findHistorialDePeregrina(peregrinaId);
     return rows.map(AsignacionService.toDTO);
   }
 
-  /**
-   * Every Peregrina a Misionero has ever had charge of — user story 7.
-   *
-   * Incluye lo que tuvo su Matrimonio: la casa era la de los dos, y una página
-   * de una persona a la que le falta justo lo del hogar tiene un agujero con la
-   * forma de los años que estuvo casada. El repositorio lo resuelve; acá sólo se
-   * comprueba que la persona exista.
-   */
+  /** Every Peregrina a Misionero has ever had charge of, including through their Matrimonio. */
   static async historialDeMisionero(
     actor: CurrentUser,
     misioneroId: string
@@ -293,29 +247,7 @@ export class AsignacionService {
     return [...porTenedor.values()];
   }
 
-  /** Peregrinas nobody has ever had charge of — user story 19. */
-  static async listarNuncaAsignadas(
-    actor: CurrentUser
-  ): Promise<{ id: string; identificacion: string }[]> {
-    void actor;
-    return AsignacionRepository.findPeregrinasNuncaAsignadas();
-  }
-
-  /**
-   * Tenedores with their hands free — user story 5 of the tablero.
-   *
-   * Antes se llamaba `listarMisionerosSinPeregrina`, y el nombre había pasado a
-   * mentir: lo que contesta son las filas del listado, que son Tenedores, y una
-   * pareja es una de ellas y cuenta una vez (ADR 0010). Un nombre que sigue
-   * compilando mientras contesta otra pregunta es exactamente el modo de falla de
-   * este cambio.
-   *
-   * Filtered by the *holder's* territory rather than by an image's, which is what
-   * the question means: "who here could take one". A couple's territory is spouse
-   * A's. The repository ignores the image's territory when deciding whether
-   * somebody is free, so a Tenedor holding a Peregrina that has since moved
-   * Diócesis is not offered.
-   */
+  /** Tenedores with their hands free, filtered by the holder's territory (a couple's is spouse A's). */
   static async listarTenedoresSinPeregrina(
     actor: CurrentUser,
     filtros: FiltrosTerritoriales = {}
@@ -325,14 +257,7 @@ export class AsignacionService {
     );
   }
 
-  /**
-   * Tenedores holding at least one image — the other half of the listado's
-   * tenencia filter.
-   *
-   * Same territory rule as its twin above, and the same reason: the question is
-   * about the holders of a territory, so it is their own Diócesis that filters
-   * it. An image that has since moved elsewhere still counts as held.
-   */
+  /** Tenedores holding at least one image — the other half of the listado's tenencia filter. */
   static async listarTenedoresConPeregrina(
     actor: CurrentUser,
     filtros: FiltrosTerritoriales = {}
@@ -342,37 +267,11 @@ export class AsignacionService {
     );
   }
 
-  /**
-   * Images that have not changed hands in `dias` days — user story 8.
-   *
-   * The threshold is the caller's, because nobody in the Campaña has drawn the
-   * line yet: `diasEnCargo` has always returned the interval and left the verdict
-   * to the screen.
-   */
-  static async listarEstancadas(
-    actor: CurrentUser,
-    dias: number,
-    filtros: FiltrosTerritoriales = {}
-  ) {
-    return AsignacionRepository.findPeregrinasEstancadas(
-      dias,
-      acotarALaDiocesis(actor, filtros, "AsignacionService.listarEstancadas")
-    );
-  }
-
-  // `dashboardStats` is gone. Tenencia is counted off the Peregrina's own
-  // denormalised pointer in `TableroService`, which is one query instead of two
-  // and the same number the listado's `tenencia` filter returns.
-
   // ── Writes ─────────────────────────────────────────────────────────────────
 
   /**
-   * Gives a Peregrina nobody currently has to a Misionero — user stories 1 and 8.
-   *
-   * Refused if somebody already has it, rather than quietly closing their period.
-   * Somebody who did not know the image was out needs to be told, not obeyed —
-   * and being told *who* has it is the point: it turns a refusal into the next
-   * phone call.
+   * Gives a Peregrina nobody has to a Tenedor. Refused, naming who has it, rather
+   * than quietly closing their period.
    */
   static async asignar(
     actor: CurrentUser,
@@ -410,15 +309,7 @@ export class AsignacionService {
     });
   }
 
-  /**
-   * Hands the image on — user stories 1 and 2.
-   *
-   * One transaction closes the outgoing period and opens the incoming one, so the
-   * count of open Asignaciones for this Peregrina is one throughout and the
-   * previous Misionero's involvement is preserved instead of overwritten. That
-   * preservation is the whole point of the issue: the old pointer knew the fourth
-   * holder of an image and nothing about the first three.
-   */
+  /** Hands the image on: one transaction closes the outgoing period and opens the next. */
   static async entregar(
     actor: CurrentUser,
     input: EntregarInput
@@ -441,9 +332,7 @@ export class AsignacionService {
             "así que no hay a quién pasársela. Usá «Asignar» directamente."
         );
       }
-      // Los dos campos, porque un id de Misionero y uno de Matrimonio son dos
-      // espacios de ids distintos: comparar sólo el id haría de una persona y una
-      // pareja «el mismo Tenedor» si alguna vez colisionaran.
+      // Los dos campos: un id de Misionero y uno de Matrimonio son espacios distintos.
       if (
         actual.tenedor.tipo === input.tenedor.tipo &&
         actual.tenedor.id === input.tenedor.id
@@ -480,8 +369,7 @@ export class AsignacionService {
       }
 
       if (!ids) {
-        // The `cerrada_at is null` predicate found nothing to claim, which means
-        // somebody else registered a move between the read above and this write.
+        // Somebody else registered a move between the read above and this write.
         throw new ConflictoError(
           `Otra persona registró un movimiento de la Peregrina ${identificacionDe(peregrina.peregrina)} ` +
             "justo antes. Volvé a mirar quién la tiene y probá de nuevo."
@@ -500,13 +388,7 @@ export class AsignacionService {
     });
   }
 
-  /**
-   * The image came back and is not going straight out again — user story 3.
-   *
-   * An image held centrally is a real state, and the previous version of the
-   * system could not express it: unassigning meant blanking a pointer, which read
-   * as "never had one".
-   */
+  /** The image came back and is not going straight out again. */
   static async devolver(
     actor: CurrentUser,
     input: DevolverInput
@@ -534,13 +416,7 @@ export class AsignacionService {
     });
   }
 
-  /**
-   * Corrects a mistaken record — user story 17.
-   *
-   * An edit and never a deletion, so a typo does not become permanent history and
-   * the correction does not become invisible history: `corregidaAt` is stamped by
-   * the repository on every path.
-   */
+  /** Corrects a mistaken record: an edit, never a deletion, and always stamped `corregidaAt`. */
   static async corregir(
     actor: CurrentUser,
     input: CorregirInput
@@ -560,13 +436,9 @@ export class AsignacionService {
       if (input.tenedor !== undefined) {
         const tenedor = await AsignacionService.exigirTenedor(input.tenedor);
         await AsignacionService.exigirMismaDiocesis(peregrina, input.tenedor);
-        // A closed period may perfectly well name somebody who has since left the
-        // Campaña — that is what history is. An open one may not: they would be
-        // holding an image while being absent from every active list.
+        // A closed period may name somebody given de baja; an open one may not.
         if (seguiraAbierta) {
           AsignacionService.exigirTenedorActivo(tenedor);
-          // Y tampoco por acá se cuela una imagen a nombre de un solo cónyuge:
-          // corregir un período abierto es decir quién la tiene ahora.
           await AsignacionService.exigirQueNoEsteCasado(input.tenedor);
         }
       }
@@ -630,14 +502,7 @@ export class AsignacionService {
     }
   }
 
-  /**
-   * Turns the database's half of the invariant into a sentence.
-   *
-   * The service checks first, so reaching this means two people assigned the same
-   * image in the same instant and the partial unique index settled it. Without
-   * this the loser would see "algo falló al guardar", which is both true and
-   * useless.
-   */
+  /** Two people assigned the same image at once and the partial unique index settled it: say so. */
   private static traducirConflicto(error: unknown, identificacion: string): unknown {
     if (esSegundaAsignacionAbierta(error)) {
       return new ConflictoError(

@@ -3,19 +3,8 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { invitacion } from "./invitacion.schema";
 import type { InvitacionRow, NewInvitacionRow } from "./invitacion.schema";
 
-/**
- * InvitacionRepository
- *
- * Responsibility: raw database access for the `invitacion` table.
- * No business logic. No permission checks.
- */
 export class InvitacionRepository {
-  /**
-   * The live invitation for an email, if there is one.
-   *
-   * This is the lookup that runs when somebody signs in for the first time,
-   * before they have a rol at all.
-   */
+  /** The live invitation for an email: the lookup at a first sign-in, before any rol. */
   static async findPendientePorEmail(
     email: string
   ): Promise<InvitacionRow | undefined> {
@@ -46,7 +35,7 @@ export class InvitacionRepository {
     return row;
   }
 
-  /** Every invitation still waiting for a first sign-in — user story 13. */
+  /** Every invitation still waiting for a first sign-in. */
   static async findPendientes(): Promise<InvitacionRow[]> {
     return conexion()
       .select()
@@ -62,11 +51,8 @@ export class InvitacionRepository {
   }
 
   /**
-   * Marks an invitation accepted, and only if it is still pending.
-   *
-   * The estado predicate is the concurrency control: two simultaneous first
-   * sign-ins both read a pending invitation, and only one of them updates a row.
-   * The loser gets `undefined` and knows not to create a second Usuario.
+   * Marks an invitation accepted only if still pending: the estado predicate is
+   * the concurrency control between two simultaneous first sign-ins.
    */
   static async marcarAceptada(
     id: string,

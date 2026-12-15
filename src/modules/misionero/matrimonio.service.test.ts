@@ -11,12 +11,8 @@ import type { CurrentUser } from "@/modules/user/user.types";
 import type { TenedorDTO } from "./matrimonio.types";
 
 /**
- * El Matrimonio: un Tenedor, no dos personas — ADR 0010.
- *
- * The mitigation ADR 0010 asks for by name. A read that joins
- * the misionero leg and forgets the matrimonio leg returns **fewer rows and no
- * error** — a couple simply vanishes from a list. Silence is the failure mode,
- * and silence needs a test rather than a reviewer.
+ * El Matrimonio: un Tenedor, no dos personas (ADR 0010). A read that forgets the
+ * matrimonio leg returns fewer rows and no error, so it needs a test.
  */
 
 let territorio: TerritorioDePrueba;
@@ -77,20 +73,16 @@ describe("un matrimonio se entra de una vez", () => {
     expect(pareja.misioneroA.apellido).toBe("Álvarez");
     expect(pareja.misioneroB.apellido).toBe("Benítez");
 
-    // The invariant everything downstream leans on: the couple's Diócesis, its
-    // Región and its place in the listado are all read off spouse A, and that is
-    // only well defined because both spouses carry the same Diócesis.
+    // Everything about the couple's territory is read off spouse A.
     expect(pareja.misioneroA.diocesisLocalidad.id).toBe(
       pareja.misioneroB.diocesisLocalidad.id
     );
 
-    // Each spouse keeps their own año — two people are consecrated in two
-    // different years, which is why the couple could not be one row.
+    // Each spouse keeps their own Fecha de consagración.
     expect(pareja.misioneroA.fechaConsagracion).toBe("1998-01-01");
     expect(pareja.misioneroB.fechaConsagracion).toBe("2001-01-01");
 
-    // A number each, both optional. Here only the first was given, which is the
-    // common case: somebody has one number written down for the household.
+    // A number each, both optional.
     expect(pareja.misioneroA.telefono).toBe("353-555-0100");
     expect(pareja.misioneroB.telefono).toBeNull();
   });
@@ -158,8 +150,7 @@ describe("de qué Matrimonio es un Misionero — el guardia de «casado nunca so
         asesor,
         esposo.id
       );
-      // Keying on `misionero_a_id` alone is the bug the feature exists to kill:
-      // the spouse the image was not filed under was invisible to every guard.
+      // Either spouse matches, not only `misionero_a_id`.
       expect(encontrado).toBe(pareja.id);
     }
   });

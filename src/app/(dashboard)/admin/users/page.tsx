@@ -25,41 +25,18 @@ import EditarUsuario from "./EditarUsuario";
 import BajaDeUsuario from "./BajaDeUsuario";
 
 /**
- * Usuarios e invitaciones.
+ * Usuarios e invitaciones: one table of everybody this Actor answers for.
  *
- * One table of everybody this Actor answers for: who has access, who lost it,
- * and who was invited and has not arrived yet — with a filter between them and
- * a search over Buzón and name. It was cards for a while, and the table came
- * back because the screen is read far more than it is changed: the question is
- * nearly always "is X in, and as what", and a column answers that at a glance where a stack of cards makes somebody read every one.
+ * On a phone the table gives up columns rather than scrolling: below `xl` the
+ * buttons sit under the name, below `md` the rol, below `sm` the estado — each
+ * rendered twice and shown once.
  *
- * What sent it to cards the first time was the phone: four columns needed
- * `overflow-x-auto`, which put the estado off-screen on the device most of these
- * people use, and there was nowhere to put a control. So the table gives up
- * columns rather than scrolling. Below `xl` the buttons sit under the name;
- * below `md` the rol does too; below `sm` the estado. Each one is
- * therefore rendered twice and shown once — a cell's content cannot move to
- * another cell, and a table that scrolls sideways is the bug this replaced.
- * Measured: nothing overflows at 390, 800, 1024 or 1280 px.
+ * Filter and search live in the address and narrow rows this page already holds.
+ * Controls are offered only where the hierarchy allows, and never a baja on your
+ * own row; the services ask again.
  *
- * The name is the large line and the Buzón the small one, because a person is
- * recognised by name. A Usuario with no name on record is their Buzón, large.
- *
- * Filter and search live in the address, like every list's filters, so a
- * filtered view survives a reload and can be sent to somebody. They narrow rows
- * this page already holds, and the counts beside each filter are over those
- * same rows.
- *
- * Whether a row carries controls is decided here, on the server, from the
- * hierarchy — `administraRol` is strictly-lower, except that an admin
- * manages other admins — so nobody is offered a button that would only refuse
- * them. The services ask again. What is deliberately not
- * offered is a baja on your own row: `UserService` refuses that, the rule lives
- * there and is not re-implemented here, but there is no reason to render a button
- * whose only possible outcome is that sentence.
- *
- * Identities in the auth provider with no Usuario behind them (user story 17,
- * and the orphan ADR 0002 names) stay a separate card: they are not people this
+ * Identities in the auth provider with no Usuario behind them (the orphan
+ * ADR 0002 names) stay a separate card: they are not people this
  * Actor can manage, and a row would suggest otherwise.
  */
 
@@ -344,7 +321,7 @@ export default async function UsuariosPage({
         </section>
       )}
 
-      {/* ── Identidades sin Usuario — historia 17 ── */}
+      {/* ── Identidades sin Usuario ── */}
       {huerfanas.length > 0 && (
         <Tarjeta titulo="Identidades sin usuario">
           <div className="space-y-4">

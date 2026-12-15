@@ -3,7 +3,7 @@ import Volver from "@/components/Volver";
 import FlujoDeAsignacion from "./FlujoDeAsignacion";
 
 /**
- * Entregar una Peregrina — historias 21 y 22.
+ * Entregar una Peregrina.
  *
  * The read is not wrapped in a try: a refusal belongs to the (dashboard) error
  * boundary, not to an empty picker. A flow that offered nothing because the Actor

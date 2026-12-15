@@ -24,17 +24,9 @@ import {
 } from "@/lib/errors";
 
 /**
- * InvitacionService
- *
- * Responsibility: provisioning. A Usuario exists because a Usuario of higher
- * rank invited them — nobody self-registers, and nothing defaults an
- * authenticated stranger into a rol.
- *
- * Every method takes the Actor first (ADR 0001). The one exception is `aceptarSiHayPendiente`, which by definition runs for someone
- * who has no Actor yet; it takes an identity instead, and is bounded by the
- * invitation rather than by a rol. That asymmetry is the whole design: the
- * privilege to create a Usuario lives in the invitation record, issued earlier
- * by somebody who did have an Actor.
+ * Provisioning: a Usuario exists because somebody of higher rank invited them.
+ * `aceptarSiHayPendiente` alone takes an identity rather than an Actor — the
+ * privilege to create a Usuario lives in the invitation, issued by an Actor.
  */
 export class InvitacionService {
   // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -56,7 +48,7 @@ export class InvitacionService {
 
   // ── Reads ───────────────────────────────────────────────────────────────────
 
-  /** User story 13 — who has been invited and has not signed in yet. */
+  /** Who has been invited and has not signed in yet. */
   static async listarPendientes(actor: CurrentUser): Promise<InvitacionDTO[]> {
     exigirPuedeInvitar(actor, "InvitacionService.listarPendientes");
 
@@ -67,10 +59,8 @@ export class InvitacionService {
   // ── Writes ──────────────────────────────────────────────────────────────────
 
   /**
-   * Invites somebody by email — user stories 7 through 11.
-   *
-   * The invited rol must be one this Actor may hand out. Every rol covers the
-   * country (ADR 0016), so an invitation carries a rol and nothing else.
+   * Invites somebody by email, to a rol this Actor may hand out and, for a
+   * loading rol, a Diócesis/Localidad (ADR 0018).
    */
   static async invitar(
     actor: CurrentUser,
@@ -80,10 +70,8 @@ export class InvitacionService {
       const operacion = "InvitacionService.invitar";
       exigirPuedeInvitar(actor, operacion);
 
-      // Normalised here and not only in the Zod schema. An invitation is matched
-      // to an identity by email and nothing else, so both sides of that comparison
-      // have to be the same string — and the rule belongs to the layer that owns
-      // the matching, not to one particular boundary that happens to call it.
+      // Normalised here, not only in the Zod schema: the layer that matches an
+      // invitation to an identity by email owns the spelling.
       const email = normalizarEmail(input.email);
       if (!email) throw new ValidacionError("El email es obligatorio.");
 
@@ -106,7 +94,6 @@ export class InvitacionService {
     });
   }
 
-  /** User story 14 — a mistake must not be allowed to become an account. */
   static async revocar(actor: CurrentUser, id: string): Promise<InvitacionDTO> {
     return enNombreDe(actor, async () => {
       const operacion = "InvitacionService.revocar";
@@ -145,25 +132,10 @@ export class InvitacionService {
   }
 
   /**
-   * Turns a pending invitation into a Usuario, at first sign-in.
-   *
-   * Returns whether it accepted one. False when there is nothing pending for
-   * that email — the normal answer for a stranger, and what makes an unknown
-   * identity unauthorized instead of a default rol. Turning the new row into an
-   * Actor is `UserService`'s, and `getCurrentUser` asks it next: a service does
-   * not call another module's service.
-   *
-   * Accepting twice produces one Usuario, not two, and neither half of that
-   * relies on this method's reasoning:
-   *
-   *  - The row is created by an upsert keyed on the identity's own id, so a
-   *    second attempt writes nothing.
-   *  - `marcarAceptada` only updates an invitation that is still `pendiente`, so
-   *    a second attempt claims nothing.
-   *
-   * The order matters and is not interchangeable: `invitacion.usuario_id` is a
-   * foreign key into `users`, so the Usuario has to exist before the invitation
-   * can point at it.
+   * Turns a pending invitation into a Usuario at first sign-in; false when
+   * nothing is pending for that email. Idempotent: the upsert is keyed on the
+   * identity's id and `marcarAceptada` only claims a `pendiente` row. The
+   * Usuario is written first because `invitacion.usuario_id` references it.
    */
   static async aceptarSiHayPendiente(
     identidad: Identidad
@@ -190,11 +162,8 @@ export class InvitacionService {
 }
 
 /**
- * One spelling of an email address.
- *
- * The Neon Auth identity and the invitation are joined on this string and on
- * nothing else — there is no id to fall back on, because the identity does not
- * exist when the invitation is written.
+ * One spelling of an email: the identity and the invitation are joined on it
+ * alone, since the identity does not exist when the invitation is written.
  */
 function normalizarEmail(valor: string): string {
   return valor.trim().toLowerCase();

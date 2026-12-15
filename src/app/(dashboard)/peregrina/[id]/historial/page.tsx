@@ -15,29 +15,10 @@ import RegistrarDevolucion from "./RegistrarDevolucion";
 import CorregirAsignacion from "./CorregirAsignacion";
 
 /**
- * La cadena de custodia de una Peregrina — historias 4, 5, 6 y 18.
- *
- * The screen this whole issue exists for: when an image cannot be found, the first
- * question anybody asks is who had it last and since when, and the previous system
- * knew only the fourth of four holders.
- *
- * Read oldest first, because a chain reads forwards. Neither read is wrapped in a
- * try: a refusal belongs to the (dashboard) error boundary, and a Peregrina that
- * does not exist must not render as one with "sin historial".
- *
- * On the primitives, and the three helper functions that used to sit at the bottom
- * of this file are gone. `fecha`, `dias` and `registro` live in
- * `src/lib/formato.ts` — they were lifted out of here when the Misionero detail
- * page needed the same three, and this copy was the one left behind to drift.
- * `registro` is the one that matters: it takes a `RegistroDTO`, which has no name
- * field in it at all, so no screen can render "registrada por María Pérez" about
- * an account that a whole Diócesis/Localidad shares (ADR 0022).
- *
- * Every period carries a Corregir control — story 17. This is the right screen for
- * it and the only one: a correction is made while reading the chain and noticing
- * that a link in it is wrong, and it is the screen that already shows
- * `corregidaAt`, so the record of the edit appears beside the thing that makes
- * edits.
+ * La cadena de custodia de una Peregrina, la más vieja primero. Ninguna lectura va
+ * en un try: una negativa es del error boundary, y una Peregrina que no existe no
+ * se muestra «sin historial». Corregir vive acá, al lado de `corregidaAt`.
+ * `registro` no lleva nombre porque la cuenta es compartida (ADR 0022).
  */
 
 export const dynamic = "force-dynamic";
@@ -104,7 +85,7 @@ export default async function HistorialPage({
               // Marking a Peregrina Extraviada leaves this period open on
               // purpose: the last holder is the only lead anybody has, and
               // closing it would delete the answer to the question this screen
-              // exists to answer — user story 6.
+              // exists to answer.
               <Mensaje tono="alerta">
                 <p>
                   La imagen está registrada como extraviada. Éste es el último
@@ -181,8 +162,7 @@ export default async function HistorialPage({
                 <p className="text-base text-tinta-suave">{registro(a)}</p>
 
                 {a.corregidaAt && (
-                  // The correction is itself visible — user story 17. A record
-                  // that was edited and does not say so is a record nobody can
+                  // The correction is itself visible: a record that was edited and does not say so is a record nobody can
                   // trust twice.
                   <p className="text-base text-tinta-suave">
                     Corregida el {fecha(a.corregidaAt)}.

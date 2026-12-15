@@ -2,18 +2,9 @@ import { z } from "zod";
 import { REGIONES, type Region } from "./territorio.schema";
 
 // ── DTOs (what the UI receives) ───────────────────────────────────────────────
-// Never a Drizzle row. A Diócesis/Localidad always arrives with its Provincia
-// resolved, because a caller that has to traverse for it is a caller that can
-// get it wrong.
+// A Diócesis/Localidad always arrives with its Provincia resolved.
 
-/**
- * A Provincia has no Región.
- *
- * It used to. The Campaña's pastoral regions cut across provincial borders —
- * Santa Fe is both NEA and CENTRO, Buenos Aires is both BS. AS and R. PAM — so
- * one Región per Provincia was an answer that had to be wrong somewhere, and
- * was wrong in eight places. Región belongs to the Diócesis/Localidad now.
- */
+/** A Provincia has no Región: the regions cut across provincial borders. */
 export interface ProvinciaDTO {
   id: string;
   nombre: string;
@@ -30,15 +21,13 @@ export interface DiocesisLocalidadDTO {
   region: Region;
 }
 
-/** What a territory is worth before you change it — see user story 10. */
+/** What a territory is worth before you change it. */
 export interface UsoTerritorio {
   peregrinas: number;
   misioneros: number;
 }
 
 // ── Inputs ────────────────────────────────────────────────────────────────────
-// Zod is the source of truth for shapes; the router parses, so nothing invalid
-// reaches the service. Messages are in Spanish because users read them.
 
 const nombreTerritorio = z
   .string()
@@ -51,16 +40,9 @@ export const regionSchema = z.enum(REGIONES as unknown as [Region, ...Region[]],
 });
 
 /**
- * The territorial half of the shared filters.
- *
- * It lives here rather than beside the rest of them because territory is upstream
- * of everything: Misionero and Peregrina both filter by it, and the import chain
- * runs territorio → misionero → peregrina → asignacion. A Peregrina-owned
- * definition would be unreachable from Misionero, and a second copy there is how
- * "my Diócesis" would come to mean two things.
- *
- * Both are user-chosen filters over the whole country, never a boundary on what
- * the Actor may see.
+ * The territorial half of the shared filters, here because Misionero and
+ * Peregrina both use it. A filter somebody chose, never the boundary: that is
+ * `acotarALaDiocesis` (ADR 0018).
  */
 export const filtrosTerritorialesSchema = z.object({
   diocesisLocalidadId: z.string().min(1).optional(),
@@ -88,9 +70,7 @@ export const renombrarProvinciaSchema = z.object({
 export const crearDiocesisLocalidadSchema = z.object({
   nombre: nombreTerritorio,
   provinciaId: z.string().min(1, "Elegí una Provincia."),
-  // Asked for rather than derived from the Provincia, because it is not
-  // derivable: Reconquista and Rosario are both in Santa Fe and in different
-  // Regiones. Whoever adds the Diócesis is the one who knows which.
+  // Asked for: it does not follow from the Provincia.
   region: regionSchema,
 });
 

@@ -13,16 +13,8 @@ import {
 import type { CurrentUser } from "@/modules/user/user.types";
 
 /**
- * Las cifras del tablero, contra una composición conocida.
- *
- * Lo que se prueba acá es la agregación y nada más. Un test sobre el marcado de
- * un gráfico pasaría con las cifras equivocadas, que es precisamente el único
- * error que este PRD no puede permitirse: es el entregable más visible para
- * quienes autorizaron el proyecto y el menos valioso si los números están mal.
- *
- * La composición está escrita una vez, abajo, y cada expectativa se lee contra
- * ella. Nada se calcula dos veces — un test que derive el número esperado de la
- * misma fuente que el código bajo prueba no prueba nada.
+ * Las cifras del tablero, contra una composición conocida escrita una vez abajo.
+ * Ningún número esperado se deriva de la misma fuente que el código bajo prueba.
  */
 
 let territorio: TerritorioDePrueba;
@@ -146,7 +138,7 @@ beforeEach(async () => {
   });
 });
 
-/** Las cifras de Villa María, pedidas por filtro: ningún rol tiene territorio (ADR 0016). */
+/** Las cifras de Villa María, pedidas por filtro. */
 function enVillaMaria() {
   return { diocesisLocalidadId: territorio.villaMaria.id };
 }
@@ -156,13 +148,13 @@ function haceDias(dias: number): Date {
 }
 
 describe("las cifras de una Diócesis", () => {
-  it("cuenta su Diócesis y nada más — historias 1 y 6", async () => {
+  it("cuenta su Diócesis y nada más", async () => {
     const tablero = await TableroService.resumen(asesor, enVillaMaria());
 
     expect(tablero.totalPeregrinas).toBe(4);
   });
 
-  it("desglosa por Estado — historia 2", async () => {
+  it("desglosa por Estado", async () => {
     const { porEstado } = await TableroService.resumen(asesor, enVillaMaria());
 
     expect(ordenar(porEstado, "estado")).toEqual([
@@ -172,7 +164,7 @@ describe("las cifras de una Diócesis", () => {
     ]);
   });
 
-  it("desglosa por Modalidad — historia 7", async () => {
+  it("desglosa por Modalidad", async () => {
     const { porModalidad } = await TableroService.resumen(asesor, enVillaMaria());
 
     expect(ordenar(porModalidad, "modalidad")).toEqual([
@@ -223,7 +215,7 @@ describe("las cifras de un Asesor Nacional", () => {
 });
 
 describe("las cifras derivadas", () => {
-  it("cuenta las que no tiene nadie ahora — historia 4", async () => {
+  it("cuenta las que no tiene nadie ahora", async () => {
     const tablero = await TableroService.resumen(asesor, enVillaMaria());
 
     // Sólo la que está en reparación: las otras tres están en manos de alguien,
@@ -295,7 +287,7 @@ describe("un Matrimonio es un Tenedor y no dos personas — ADR 0010", () => {
 });
 
 describe("los filtros", () => {
-  it("se combinan — historia 17", async () => {
+  it("se combinan", async () => {
     const tablero = await TableroService.resumen(asesor, {
       ...enVillaMaria(),
       modalidad: "JOV",

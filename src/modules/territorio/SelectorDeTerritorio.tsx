@@ -10,27 +10,10 @@ import {
 import type { DiocesisLocalidadDTO, ProvinciaDTO } from "./territorio.types";
 
 /**
- * The territory picker.
- *
- * One choice, not three: a Usuario picks a Diócesis/Localidad and the Provincia
- * and Región are shown, derived, read-only. There is no way to enter a
- * contradictory combination because there is nothing to enter.
- *
- * A Provincia select appears only when there is more than one — a control with
- * one option is noise. Every list is the country.
- *
- * Through `Eleccion`, which is our own dropdown since ADR 0015: typing a name's
- * first letters jumps to it, which is what a list of 25 Diócesis needs. On the
- * primitives rather than on its own CAMPO and
- * ETIQUETA constants, which is not only a visual change — `Eleccion` binds the
- * label, the help text, the error and the derived facts to the control with one
- * `useId`, and the hand-written version bound the label and left the derived
- * `<dl>` associated by an id it built itself.
- *
- * The three states go through the shared components, and the distinction they
- * enforce is the one that matters here: a refusal is a refusal — it lands on
- * `PanelDeError` with a retry, never on `Vacio`, because "no hay Diócesis" told
- * to somebody who was refused is a different sentence from the truth.
+ * The territory picker: one choice, a Diócesis/Localidad, with the Provincia and
+ * Región shown derived. A Provincia select appears only when there is more than
+ * one, and an Actor with a single Diócesis gets it fixed (ADR 0018). A refusal
+ * lands on `PanelDeError`, never on `Vacio`.
  */
 
 interface Props {
@@ -54,9 +37,8 @@ export default function SelectorDeTerritorio({
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [provinciaId, setProvinciaId] = useState<string>("");
 
-  // Bumped by the retry button to re-run the effect. The state is only ever
-  // written from inside the promise, never synchronously in the effect body,
-  // so a load cannot cascade renders.
+  // Bumped by the retry button to re-run the effect. State is only written from
+  // inside the promise, so a load cannot cascade renders.
   const [intento, setIntento] = useState(0);
 
   useEffect(() => {
@@ -155,9 +137,7 @@ export default function SelectorDeTerritorio({
           }))}
           alElegir={(valor) => {
             setProvinciaId(valor);
-            // The chosen Diócesis may not be in the new Provincia's list, and a
-            // picker whose value is not among its options renders as blank while
-            // the form still holds the old id.
+            // The chosen Diócesis may not be in the new Provincia's list.
             onChange(null);
           }}
         />

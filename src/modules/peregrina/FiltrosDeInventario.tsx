@@ -23,37 +23,11 @@ import { peregrinaTipoEnum } from "./peregrina.schema";
 import { CLAVE_DE_PAGINA } from "@/lib/paginacion";
 
 /**
- * The filter controls — one component, every screen that filters.
- *
- * The state is the address and not this component. That is what makes a filtered
- * view survive opening a record and coming back (story 19), reload, and being
- * pasted into a message (story 20) — a `useState` is thrown away by the first
- * navigation, and a query string *is* where you were. It also means the tablero
- * and the listado cannot drift: they render this, and they parse what it wrote.
- *
- * Changing a select navigates immediately, because a select that needs a separate
- * "Apply" is two actions for one decision. The two typed searches navigate too,
- * after a short pause in the typing rather than per keystroke, and with no
- * button (ADR 0015).
- *
- * `enLaTabla` is the listado's version, and it differs in two ways. It has no
- * frame of its own: it sits inside the "Las imágenes" frame, in the strip under
- * the title, so what filters is attached to what is filtered. And it hides the
- * six selects behind a link and leaves the two searches out in the open, on one
- * line. On the listado that is the honest weighting — somebody
- * arrives holding an image and types its Código; filtering by Modalidad is the
- * rarer errand, and six selects above the rows push them off a phone. The
- * tablero keeps the framed, always-open version, because there the filters
- * *are* the screen.
- *
- * Two things deliberately stay outside the fold: the line that says which filters
- * are on, and "Limpiar filtros". A filtered view that looks unfiltered is exactly
- * the bug story 18 is about, and the way out of one has to be reachable without
- * first reopening the thing that caused it. That is also why it opens already
- * expanded when the address arrives with filters in it.
- *
- * The territory picker appears whenever there is more than one Diócesis to
- * choose from. Every rol sees the whole country, so it is offered to everybody.
+ * The filter controls for every screen that filters. The state is the address,
+ * so a filtered view survives navigation, reload and being shared. `enLaTabla`
+ * keeps the two searches in the open and folds the selects behind a link; the
+ * active filters and their way out always stay outside the fold. The territory
+ * picker appears only when there is more than one Diócesis to choose from.
  */
 
 const OPCIONES_DE_MODALIDAD = MODALIDADES.map((m) => ({
@@ -120,15 +94,11 @@ export default function FiltrosDeInventario({
     destino,
   });
 
-  // Arranca abierto cuando la dirección ya trae un filtro de los plegados: quien
-  // llega a una vista filtrada — desde el tablero, o por un link pegado en un
-  // mensaje — tiene que ver el control que la explica, no un link que lo esconde.
-  // Las dos búsquedas no cuentan: esas están siempre a la vista.
+  // Arranca abierto cuando la dirección ya trae un filtro de los plegados.
   const [abiertos, setAbiertos] = useState(
     () => !enLaTabla || hayFiltrosPlegados(filtros),
   );
-  // `useId` y no una constante: `aria-controls` tiene que apuntar a un id único, y
-  // dos instancias en una misma pantalla lo dejarían apuntando a la otra.
+  // `useId`: dos instancias en una pantalla necesitan ids distintos.
   const idDeLosFiltros = useId();
 
   function aplicar(cambios: Partial<Record<string, string>>) {
@@ -137,9 +107,7 @@ export default function FiltrosDeInventario({
       if (valor) params.set(clave, valor);
       else params.delete(clave);
     }
-    // Back to the first page. Changing a filter changes how many pages there
-    // are, and staying on page four of a set that now has two is a screen that
-    // says nothing matched when something does.
+    // Back to the first page: a filter changes how many pages there are.
     params.delete(CLAVE_DE_PAGINA);
     const query = params.toString();
     empezar(() => router.push(query ? `${destino}?${query}` : destino));
@@ -224,9 +192,7 @@ export default function FiltrosDeInventario({
   if (enLaTabla) {
     return (
       <div className="space-y-4">
-        {/* Las dos búsquedas en un renglón desde `md`. Sin ayuda debajo de la
-            etiqueta: «Código o numeración anterior» ya la dice, y en un renglón
-            una ayuda de dos líneas desalinea las cajas. */}
+        {/* Sin ayuda debajo: en un renglón, una ayuda de dos líneas desalinea las cajas. */}
         <div className="flex flex-col gap-3 md:flex-row md:items-end">
           <div className="md:flex-1">
             <CampoDeBusqueda
@@ -235,9 +201,6 @@ export default function FiltrosDeInventario({
               {...porCodigo}
             />
           </div>
-          {/* El nombre de quien la tiene, y no un selector de Misioneros: una
-              Diócesis tiene cientos, y quien pregunta ya tiene el apellido en la
-              cabeza. */}
           <div className="md:flex-1">
             <CampoDeBusqueda
               etiqueta="Quién la tiene"
@@ -247,9 +210,7 @@ export default function FiltrosDeInventario({
           </div>
         </div>
 
-        {/* Un link subrayado y no un botón con borde: abre más controles en el
-            mismo lugar, y nombra lo que esconde para que nadie tenga que abrirlo
-            para saber si lo que busca está ahí. Igual mide 54 px de alto. */}
+        {/* Nombra lo que esconde, para no tener que abrirlo para saberlo. */}
         <button
           type="button"
           aria-expanded={abiertos}
@@ -264,16 +225,9 @@ export default function FiltrosDeInventario({
         </button>
 
         {/*
-          Se esconde con `display: none` — la utilidad `hidden` — y no con opacidad ni
-          alto cero: eso lo saca del orden de tabulación y del árbol de accesibilidad
-          de una vez, mientras el nodo sigue existiendo, que es lo que `aria-controls`
-          necesita para apuntar a algo. Un desplegable tapado con `opacity-0` seguiría
-          siendo tabulable, y el teclado caería adentro de seis controles invisibles.
-
-          Es la clase y no el atributo `hidden`, y la razón es la desviación de esta
-          base: acá Tailwind entra sin capas, y el preflight sale *antes* que las
-          utilidades. `[hidden]` y `.grid` tienen la misma especificidad, así que gana
-          la que va después — la utilidad. El atributo no habría escondido nada.
+          La utilidad `hidden` y no el atributo: con Tailwind sin capas, `.grid`
+          le gana a `[hidden]`. `display: none` lo saca del orden de tabulación
+          y deja el nodo para `aria-controls`.
         */}
         <div
           id={idDeLosFiltros}
@@ -284,9 +238,7 @@ export default function FiltrosDeInventario({
           {selects}
         </div>
 
-        {/* Los filtros puestos, cada uno con su ✕ — historia 18, y la salida de
-            una vista filtrada sin reabrir lo que la filtró. Con uno solo, su ✕
-            ya es «limpiar»; con más, aparece el botón que los saca todos. */}
+        {/* Los filtros puestos, cada uno con su ✕; con más de uno, «Limpiar todos». */}
         {activos.length > 0 && (
           <div className="flex flex-wrap items-center gap-2" aria-live="polite">
             <span className="text-base font-semibold text-tinta">
@@ -345,11 +297,7 @@ export default function FiltrosDeInventario({
 
       <div className="grid gap-4 sm:grid-cols-2">{selects}</div>
 
-      {/*
-        Which filters are on, in words — story 18. A figure that looks wrong is
-        almost always a filter somebody forgot, and the fix is to say so next to
-        the numbers rather than expecting them to read six selects back.
-      */}
+      {/* Which filters are on, in words, next to the numbers they change. */}
       {activos.length > 0 && (
         <p className="text-base text-tinta" aria-live="polite">
           <span className="font-semibold">Filtros activos:</span>{" "}
