@@ -331,28 +331,27 @@ describe("los planes del tablero, con volumen", () => {
     const estancadas = await explicar(() =>
       AsignacionRepository.findPeregrinasEstancadas(180, unaDiocesis)
     );
-    const sinPeregrina = await planes(() =>
-      AsignacionRepository.findTenedoresPorTenencia("sin", unaDiocesis)
+    const [libres] = await planes(() =>
+      MisioneroRepository.findFiltrados(
+        { ...unaDiocesis, imagen: "sin" },
+        {},
+        { limit: FILAS_POR_PAGINA, offset: 0 }
+      )
     );
-    const [personasLibres, parejasLibres] = sinPeregrina;
 
     // `asignacion` es la tabla que crece sin techo: una imagen acumula una fila
     // por cada mano que pasó. Estas preguntas son sobre los períodos abiertos,
     // que son una minoría, y por eso el índice es parcial.
     expect.soft(estancadas).toContain("asignacion_abiertas_por_fecha_idx");
-    // La pata de personas de «manos libres» entra por el **mismo** índice: al ser
-    // parcial sobre `cerrada_at is null`, sirve como conjunto de las filas abiertas.
-    expect.soft(personasLibres).toContain("asignacion_abiertas_por_fecha_idx");
-    expect.soft(personasLibres).toContain("matrimonio_misionero_a_idx");
-
-    // La de parejas entra por `asignacion_matrimonio_idx`; esta línea es la
+    // El listado de Misioneros filtrado «sin imagen»: la pata de personas entra
+    // por el índice parcial de abiertas, que sirve como conjunto de las filas
+    // abiertas; la de parejas, por `asignacion_matrimonio_idx` — esta línea es la
     // medición que lo justifica (ADR 0007).
-    expect.soft(parejasLibres).toContain("asignacion_matrimonio_idx");
-
+    expect.soft(libres).toContain("asignacion_abiertas_por_fecha_idx");
+    expect.soft(libres).toContain("matrimonio_misionero_a_idx");
+    expect.soft(libres).toContain("asignacion_matrimonio_idx");
+    expect.soft(libres).not.toContain("Seq Scan on asignacion");
     expect.soft(estancadas).not.toContain("Seq Scan on asignacion");
-    for (const plan of sinPeregrina) {
-      expect.soft(plan).not.toContain("Seq Scan on asignacion");
-    }
 
     // No se exige: el plan de estancadas recorre `misionero` con hash por sus tres
     // joins `left` (ADR 0010), y el planner lo prefiere aun con `misionero_pkey`.

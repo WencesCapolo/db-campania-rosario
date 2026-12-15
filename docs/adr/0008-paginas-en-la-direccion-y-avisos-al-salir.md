@@ -41,18 +41,14 @@ many pages the filters leave, so it clamps there. The alternative — an empty l
 page nine — reads as "there is nothing here", which is a lie about the data, and the
 address that produced it is usually a bookmark taken before rows were given de baja.
 
-### The one list that is paginated in memory, and why
+### The Misionero list's tenencia filter
 
-The Misionero list's "sólo los que no tienen ninguna" filter is the intersection of
-two scoped reads. The second, `findMisionerosSinPeregrina`, deliberately ignores the
-*image's* territory — somebody holding a Peregrina that has since moved Diócesis is
-not free — so it cannot be expressed as a predicate on the listado's query. The
-intersection therefore has to exist before it can be cut, and that page is sliced in
-the page component by `enMemoria`.
-
-It is bounded by the Actor's territory and it is written down rather than hidden. The
-honest fix is an anti-join inside the filtered query, which is a change to
-`AsignacionRepository` and not something a page should fake.
+Until 2026-12-15 the Misionero list's «con/sin imagen» filter was the intersection of
+two reads, paginated in memory in the page. It is now an `exists`/`not exists` on an
+open Asignación inside the roster's own `UNION ALL`, so the rows and the total share
+one predicate like every other list. It looks up the `asignacion` table by name,
+because the import chain runs misionero → asignacion; `tablero.planes.test.ts`
+measures it.
 
 ## The aviso comes from the schema, at blur
 

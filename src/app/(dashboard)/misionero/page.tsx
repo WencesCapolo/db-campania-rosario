@@ -1,12 +1,6 @@
 import Link from "next/link";
-import {
-  getMisionerosFiltradosAction,
-  getMisionerosPaginadosAction,
-} from "@/modules/misionero/misionero.router";
-import {
-  getTenedoresPorTenenciaAction,
-  getTenenciasDeTenedoresAction,
-} from "@/modules/asignacion/asignacion.router";
+import { getMisionerosPaginadosAction } from "@/modules/misionero/misionero.router";
+import { getTenenciasDeTenedoresAction } from "@/modules/asignacion/asignacion.router";
 import { getPeregrinasDisponiblesAction } from "@/modules/peregrina/peregrina.router";
 import { CENTRO_LABELS } from "@/modules/misionero/misionero.types";
 import {
@@ -19,15 +13,7 @@ import Insignia from "@/components/Insignia";
 import Paginador from "@/components/Paginador";
 import Volver from "@/components/Volver";
 import { Vacio } from "@/components/EstadosAsincronicos";
-import {
-  CLAVE_DE_PAGINA,
-  armarPagina,
-  cantidadDePaginas,
-  paginaDesdeParams,
-  paginaExistente,
-  rango,
-  type Pagina,
-} from "@/lib/paginacion";
+import { CLAVE_DE_PAGINA, paginaDesdeParams } from "@/lib/paginacion";
 import { nombreDeTenedorEnLista } from "@/lib/formato";
 import FiltrosDeMisionero from "./FiltrosDeMisionero";
 import CrearMisioneroForm from "./CrearMisioneroForm";
@@ -114,31 +100,10 @@ export default async function MisioneroPage({
   const paginaPedida = paginaDesdeParams(params);
   const filtros = q ? { q } : {};
 
-  /*
-   * With the tenencia filter the page is the intersection of two reads, fetched in
-   * full and sliced here: the tenencia read ignores the image's territory, so it is
-   * not a filter on the misionero query. The real fix is a join in
-   * `AsignacionRepository`; the import chain keeps it out of `MisioneroRepository`.
-   */
-  const encontrados = tenencia
-    ? await getMisionerosFiltradosAction(filtros)
-    : null;
-
-  const porTenencia = tenencia ? await getTenedoresPorTenenciaAction(tenencia) : null;
-
-  const clavesConTenencia = porTenencia
-    ? new Set(
-        porTenencia.map((t) => valorDeTenedor({ tipo: t.tipo, id: t.id })),
-      )
-    : null;
-
-  const pagina =
-    encontrados && clavesConTenencia
-      ? enMemoria(
-          encontrados.filter((t) => clavesConTenencia.has(claveDeFila(t))),
-          paginaPedida,
-        )
-      : await getMisionerosPaginadosAction(filtros, paginaPedida);
+  const pagina = await getMisionerosPaginadosAction(
+    { ...filtros, ...(tenencia && { imagen: tenencia }) },
+    paginaPedida,
+  );
 
   const filas = pagina.filas;
   const filtrado = Boolean(q || tenencia);
@@ -406,14 +371,4 @@ function Tenencia({ tenencia }: { tenencia?: TenenciaDeTenedorDTO }) {
       ))}
     </span>
   );
-}
-
-/** A page cut out of the tenencia intersection, shaped like the service's. */
-function enMemoria(
-  filas: TenedorDTO[],
-  paginaPedida: number,
-): Pagina<TenedorDTO> {
-  const actual = paginaExistente(paginaPedida, cantidadDePaginas(filas.length));
-  const { limit, offset } = rango(actual);
-  return armarPagina(filas.slice(offset, offset + limit), filas.length, actual);
 }

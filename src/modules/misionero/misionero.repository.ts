@@ -26,6 +26,7 @@ import type {
   ProvinciaRow,
 } from "@/modules/territorio/territorio.schema";
 import type { FiltrosTerritoriales } from "@/modules/territorio/territorio.types";
+import type { FiltrosDeMisionero } from "./misionero.types";
 import {
   MatrimonioRepository,
   type MatrimonioConEsposos,
@@ -99,9 +100,8 @@ const diocesisDelMatrimonio = alias(diocesisLocalidad, "diocesis_matrimonio");
 /**
  * "This person is nobody's spouse right now": a Misionero in an active
  * Matrimonio is never a Tenedor alone. A Matrimonio de baja does not match.
- * Shared with `AsignacionRepository` so both lists agree.
  */
-export function sinMatrimonioActivo(persona: PgColumn): SQL {
+function sinMatrimonioActivo(persona: PgColumn): SQL {
   return sql`not exists (
     select 1 from ${matrimonio} as m
     where m.baja_at is null
@@ -110,11 +110,20 @@ export function sinMatrimonioActivo(persona: PgColumn): SQL {
 }
 
 /**
+ * Whether the Tenedor holds an open Asignación. By table name, not the
+ * asignacion schema: the import chain runs misionero → asignacion.
+ */
+function segunTenencia(tenencia: "con" | "sin", delTenedor: SQL): SQL {
+  const abierta = sql`select 1 from "asignacion" where "cerrada_at" is null and ${delTenedor}`;
+  return tenencia === "con" ? sql`exists (${abierta})` : sql`not exists (${abierta})`;
+}
+
+/**
  * One predicate, two shapes: a filter that reached one leg and not the other
  * would return fewer rows and no error (ADR 0010).
  */
 function condicionDeRoster(
-  filtros: FiltrosTerritoriales & { q?: string },
+  filtros: FiltrosDeMisionero,
   opts: OpcionesDeLectura
 ): { personas: SQL | undefined; matrimonios: SQL | undefined } {
   const termino = filtros.q?.trim();
@@ -129,6 +138,7 @@ function condicionDeRoster(
         )
       : undefined,
     sinMatrimonioActivo(misionero.id),
+    filtros.imagen ? segunTenencia(filtros.imagen, sql`"misionero_id" = ${misionero.id}`) : undefined,
   ].filter((f) => f !== undefined);
 
   // Territory and Región come from spouse A; the search also reaches spouse B.
@@ -144,6 +154,9 @@ function condicionDeRoster(
           ilike(diocesisDelMatrimonio.nombre, `%${termino}%`)
         )
       : undefined,
+    filtros.imagen
+      ? segunTenencia(filtros.imagen, sql`"matrimonio_id" = ${matrimonio.id}`)
+      : undefined,
   ].filter((f) => f !== undefined);
 
   return {
@@ -157,7 +170,7 @@ function condicionDeRoster(
  * afterwards by primary key in `findFiltrados`.
  */
 function roster(
-  filtros: FiltrosTerritoriales & { q?: string },
+  filtros: FiltrosDeMisionero,
   opts: OpcionesDeLectura
 ) {
   const condicion = condicionDeRoster(filtros, opts);
@@ -329,7 +342,7 @@ export class MisioneroRepository {
    * the rows it named, by primary key.
    */
   static async findFiltrados(
-    filtros: FiltrosTerritoriales & { q?: string },
+    filtros: FiltrosDeMisionero,
     opts: OpcionesDeLectura = {},
     paginacion?: { limit: number; offset: number }
   ): Promise<FilaDeRoster[]> {
@@ -370,7 +383,7 @@ export class MisioneroRepository {
 
   /** For the paginador: the same `roster` as `findFiltrados`. */
   static async contarFiltrados(
-    filtros: FiltrosTerritoriales & { q?: string },
+    filtros: FiltrosDeMisionero,
     opts: OpcionesDeLectura = {}
   ): Promise<number> {
     const tenedores = roster(filtros, opts).as("tenedores");

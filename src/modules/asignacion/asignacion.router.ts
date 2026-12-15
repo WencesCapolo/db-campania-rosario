@@ -51,14 +51,6 @@ export async function getHistorialDeMisioneroAction(
   return AsignacionService.historialDeMisionero(actor, misioneroId);
 }
 
-/** Los Tenedores con o sin alguna imagen a cargo; un Matrimonio es una fila (ADR 0010). */
-export async function getTenedoresPorTenenciaAction(
-  tenencia: "con" | "sin"
-): Promise<TenedorResueltoDTO[]> {
-  const actor = await getCurrentUser();
-  return AsignacionService.listarTenedoresPorTenencia(actor, z.enum(["con", "sin"]).parse(tenencia));
-}
-
 /**
  * Qué imagen tiene cada Tenedor de una página. Tenedores enteros, porque los ids
  * de persona y de pareja son espacios distintos; topeado al tamaño de página.

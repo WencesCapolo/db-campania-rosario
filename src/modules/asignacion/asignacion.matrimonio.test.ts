@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { matrimonio } from "@/modules/misionero/matrimonio.schema";
 import { nombreDeTenedor } from "@/lib/formato";
 import { AsignacionService } from "./asignacion.service";
+import { MisioneroService } from "@/modules/misionero/misionero.service";
 import { AsignacionRepository } from "./asignacion.repository";
 import { PeregrinaService } from "@/modules/peregrina/peregrina.service";
 import {
@@ -202,35 +203,38 @@ describe("las imágenes de un Matrimonio se ven en cada lectura", () => {
     expect(pagina.total).toBe(1);
   });
 
+  /** El listado de Misioneros filtrado por tenencia, como [tipo, id], con su total. */
+  async function listado(imagen: "con" | "sin") {
+    const pagina = await MisioneroService.listPagina(responsable, { imagen });
+    return {
+      total: pagina.total,
+      filas: pagina.filas.map((f) =>
+        f.tipo === "persona" ? ["persona", f.persona.id] : ["matrimonio", f.matrimonio.id]
+      ),
+    };
+  }
+
   it("el filtro de tenencia pone a la pareja del lado «con», una sola vez", async () => {
     await darsela();
 
     // La pareja es **un** Tenedor: aparece una vez del lado «con», y ninguno de
-    // los cónyuges aparece por su cuenta.
-    const ocupados = await AsignacionService.listarTenedoresPorTenencia(responsable, "con");
-    expect(ocupados.map((t) => [t.tipo, t.id])).toEqual([
-      ["matrimonio", parejaId],
-    ]);
-    expect(nombreDeTenedor(ocupados[0]!)).toBe("Ana Álvarez y Juan Benítez");
-
-    const libres = await AsignacionService.listarTenedoresPorTenencia(responsable, "sin");
-    expect(libres.map((t) => [t.tipo, t.id])).toEqual([
-      ["persona", soltera.id],
-    ]);
+    // los esposos aparece por su cuenta.
+    expect(await listado("con")).toEqual({ total: 1, filas: [["matrimonio", parejaId]] });
+    expect(await listado("sin")).toEqual({ total: 1, filas: [["persona", soltera.id]] });
   });
 
   it("una pareja sin imagen está del lado «sin», y tampoco dos veces", async () => {
     // La mitad negativa: atrapa una implementación que devuelva cero parejas.
-    const libres = await AsignacionService.listarTenedoresPorTenencia(responsable, "sin");
-    expect(libres.map((t) => [t.tipo, t.id]).sort()).toEqual(
+    const libres = await listado("sin");
+    expect(libres.total).toBe(2);
+    expect(libres.filas.sort()).toEqual(
       [
         ["matrimonio", parejaId],
         ["persona", soltera.id],
       ].sort()
     );
 
-    const ocupados = await AsignacionService.listarTenedoresPorTenencia(responsable, "con");
-    expect(ocupados).toEqual([]);
+    expect(await listado("con")).toEqual({ total: 0, filas: [] });
   });
 
   it("la columna «¿Tiene imagen?» contesta en la fila de la pareja", async () => {

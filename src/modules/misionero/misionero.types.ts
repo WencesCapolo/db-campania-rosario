@@ -125,6 +125,8 @@ export const addResumenAnualSchema = z.object({
  */
 export const filtrosDeMisioneroSchema = filtrosTerritorialesSchema.extend({
   q: z.string().trim().min(1).max(80).optional(),
+  /** Con o sin alguna imagen a cargo ahora. */
+  imagen: z.enum(["con", "sin"]).optional(),
 });
 
 export type FiltrosDeMisionero = z.infer<typeof filtrosDeMisioneroSchema>;

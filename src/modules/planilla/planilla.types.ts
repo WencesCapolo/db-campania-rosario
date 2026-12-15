@@ -113,10 +113,8 @@ export interface TotalesDeCargaDTO {
  * Los mismos filtros que el listado de Misioneros tiene en la dirección: el
  * buscador, el territorio y el de tenencia, `?imagen=con|sin`.
  */
-export const filtrosDeMisionerosParaExportarSchema =
-  filtrosDeMisioneroSchema.extend({
-    imagen: z.enum(["con", "sin"]).optional(),
-  });
+/** Los mismos filtros que el listado de Misioneros, tenencia incluida. */
+export const filtrosDeMisionerosParaExportarSchema = filtrosDeMisioneroSchema;
 
 export type FiltrosDeMisionerosParaExportar = z.infer<
   typeof filtrosDeMisionerosParaExportarSchema

@@ -12,10 +12,10 @@ import type {
   CreateMisioneroInput,
   UpdateMisioneroInput,
   AddResumenAnualInput,
+  FiltrosDeMisionero,
 } from "./misionero.types";
 import type { CurrentUser } from "@/modules/user/user.types";
 import { exigirDiocesisVigente } from "@/modules/territorio/territorio.guardas";
-import type { FiltrosTerritoriales } from "@/modules/territorio/territorio.types";
 import {
   armarPagina,
   cantidadDePaginas,
@@ -90,7 +90,7 @@ export class MisioneroService {
    */
   static async listFiltrados(
     actor: CurrentUser,
-    filtros: FiltrosTerritoriales & { q?: string }
+    filtros: FiltrosDeMisionero
   ): Promise<TenedorDTO[]> {
     const rows = await MisioneroRepository.findFiltrados(
       acotarALaDiocesis(actor, filtros, "MisioneroService.listFiltrados")
@@ -104,7 +104,7 @@ export class MisioneroService {
    */
   static async listPagina(
     actor: CurrentUser,
-    filtros: FiltrosTerritoriales & { q?: string },
+    filtros: FiltrosDeMisionero,
     pagina = 1
   ): Promise<Pagina<TenedorDTO>> {
     filtros = acotarALaDiocesis(actor, filtros, "MisioneroService.listPagina");

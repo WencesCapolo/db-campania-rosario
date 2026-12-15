@@ -26,12 +26,10 @@ import {
 } from "@/modules/misionero/matrimonio.types";
 import { nombreDeTenedor } from "@/lib/formato";
 import {
-  acotarALaDiocesis,
   enSuDiocesis,
   exigirDiocesis,
   exigirModalidad,
 } from "@/lib/authorization/capacidades";
-import type { FiltrosTerritoriales } from "@/modules/territorio/territorio.types";
 import {
   ConflictoError,
   NoEncontradoError,
@@ -245,18 +243,6 @@ export class AsignacionService {
     }
 
     return [...porTenedor.values()];
-  }
-
-  /** Tenedores with or without an image in their charge, by the holder's territory (a couple's is spouse A's). */
-  static async listarTenedoresPorTenencia(
-    actor: CurrentUser,
-    tenencia: "con" | "sin",
-    filtros: FiltrosTerritoriales = {}
-  ): Promise<TenedorResueltoDTO[]> {
-    return AsignacionRepository.findTenedoresPorTenencia(
-      tenencia,
-      acotarALaDiocesis(actor, filtros, "AsignacionService.listarTenedoresPorTenencia")
-    );
   }
 
   // ── Writes ─────────────────────────────────────────────────────────────────

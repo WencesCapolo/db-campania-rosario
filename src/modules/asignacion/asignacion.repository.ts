@@ -5,10 +5,8 @@ import {
   asc,
   desc,
   eq,
-  exists,
   inArray,
   isNull,
-  notExists,
   or,
   sql,
 } from "drizzle-orm";
@@ -19,8 +17,6 @@ import { peregrina } from "@/modules/peregrina/peregrina.schema";
 import { IDENTIFICACION } from "@/modules/peregrina/peregrina.repository";
 import { misionero } from "@/modules/misionero/misionero.schema";
 import { matrimonio } from "@/modules/misionero/matrimonio.schema";
-// Importado y no reescrito: dos copias de «no es cónyuge de nadie» divergen.
-import { sinMatrimonioActivo } from "@/modules/misionero/misionero.repository";
 import { diocesisLocalidad } from "@/modules/territorio/territorio.schema";
 import type { FiltrosTerritoriales } from "@/modules/territorio/territorio.types";
 import type { Tenedor } from "@/modules/misionero/matrimonio.types";
@@ -60,9 +56,6 @@ export interface PeregrinaEstancada {
 /** The two spouses, joined through the Matrimonio, so one query resolves either kind of period. */
 const esposoA = alias(misionero, "esposo_a");
 const esposoB = alias(misionero, "esposo_b");
-
-/** La Diócesis/Localidad de una pareja es la del cónyuge A (ADR 0010). */
-const diocesisDelMatrimonio = alias(diocesisLocalidad, "diocesis_matrimonio");
 
 function completa() {
   return conexion()
@@ -267,116 +260,6 @@ export function esSegundaAsignacionAbierta(error: unknown): boolean {
 
 const CLAVE_ASIGNACION_ABIERTA = "asignacion_peregrina_abierta_key";
 
-/**
- * Los Tenedores de un territorio, partidos por si tienen algo a cargo; una pareja
- * cuenta una vez (ADR 0010). Un solo predicado leído en los dos sentidos, filtrado
- * por el territorio de la persona y no de la imagen: una imagen movida de Diócesis
- * sigue en la casa de quien la tiene. Filtra bajas, a diferencia de `tenidaPor`:
- * pregunta quién tiene las manos libres *ahora*.
- */
-async function tenedoresPorTenencia(
-  filtros: FiltrosTerritoriales,
-  tenencia: "con" | "sin"
-): Promise<TenedorResueltoDTO[]> {
-  const abiertaDeLaPersona = conexion()
-    .select({ uno: sql`1` })
-    .from(asignacion)
-    .where(and(abierta, eq(asignacion.misioneroId, misionero.id)));
-
-  const abiertaDeLaPareja = conexion()
-    .select({ uno: sql`1` })
-    .from(asignacion)
-    .where(and(abierta, eq(asignacion.matrimonioId, matrimonio.id)));
-
-  const segunTenencia = (sub: typeof abiertaDeLaPersona) =>
-    tenencia === "sin" ? notExists(sub) : exists(sub);
-
-  const dePersonas = [
-    filtros.diocesisLocalidadId
-      ? eq(misionero.diocesisLocalidadId, filtros.diocesisLocalidadId)
-      : undefined,
-    filtros.region ? eq(diocesisLocalidad.region, filtros.region) : undefined,
-    isNull(misionero.bajaAt),
-    sinMatrimonioActivo(misionero.id),
-    segunTenencia(abiertaDeLaPersona),
-  ].filter((f) => f !== undefined);
-
-  const deParejas = [
-    filtros.diocesisLocalidadId
-      ? eq(esposoA.diocesisLocalidadId, filtros.diocesisLocalidadId)
-      : undefined,
-    filtros.region
-      ? eq(diocesisDelMatrimonio.region, filtros.region)
-      : undefined,
-    isNull(matrimonio.bajaAt),
-    segunTenencia(abiertaDeLaPareja),
-  ].filter((f) => f !== undefined);
-
-  const [personas, parejas] = await Promise.all([
-    conexion()
-      .select({
-        id: misionero.id,
-        nombre: misionero.nombre,
-        apellido: misionero.apellido,
-        bajaAt: misionero.bajaAt,
-      })
-      .from(misionero)
-      .innerJoin(
-        diocesisLocalidad,
-        eq(diocesisLocalidad.id, misionero.diocesisLocalidadId)
-      )
-      .where(and(...dePersonas)),
-
-    conexion()
-      .select({
-        id: matrimonio.id,
-        bajaAt: matrimonio.bajaAt,
-        aId: esposoA.id,
-        aNombre: esposoA.nombre,
-        aApellido: esposoA.apellido,
-        aBajaAt: esposoA.bajaAt,
-        bId: esposoB.id,
-        bNombre: esposoB.nombre,
-        bApellido: esposoB.apellido,
-        bBajaAt: esposoB.bajaAt,
-      })
-      .from(matrimonio)
-      .innerJoin(esposoA, eq(esposoA.id, matrimonio.misioneroAId))
-      .innerJoin(esposoB, eq(esposoB.id, matrimonio.misioneroBId))
-      .innerJoin(
-        diocesisDelMatrimonio,
-        eq(diocesisDelMatrimonio.id, esposoA.diocesisLocalidadId)
-      )
-      .where(and(...deParejas)),
-  ]);
-
-  const filas: TenedorResueltoDTO[] = [
-    ...personas.map(personaResuelta),
-    ...parejas.map(parejaResuelta),
-  ];
-
-  // El mismo orden del roster.
-  return filas.sort((a, b) => {
-    const ka = claveDeOrden(a);
-    const kb = claveDeOrden(b);
-    return (
-      ka.apellido.localeCompare(kb.apellido, "es") ||
-      ka.nombre.localeCompare(kb.nombre, "es") ||
-      ka.id.localeCompare(kb.id)
-    );
-  });
-}
-
-/** El cónyuge A archiva a la pareja, igual que en el roster. */
-function claveDeOrden(t: TenedorResueltoDTO): {
-  apellido: string;
-  nombre: string;
-  id: string;
-} {
-  const p = t.tipo === "persona" ? t.persona : t.matrimonio.misioneroA;
-  return { apellido: p.apellido, nombre: p.nombre, id: t.id };
-}
-
 /** The `asignacion` table and the Peregrina's denormalised pointer, which is written nowhere else. */
 export class AsignacionRepository {
   // ── Reads ──────────────────────────────────────────────────────────────────
@@ -539,14 +422,6 @@ export class AsignacionRepository {
         diocesisLocalidadId: fila.diocesisLocalidadId,
       };
     });
-  }
-
-  /** Tenedores with ("con") or without ("sin") an image in their charge, by the holder's territory. */
-  static async findTenedoresPorTenencia(
-    tenencia: "con" | "sin",
-    filtros: FiltrosTerritoriales = {}
-  ): Promise<TenedorResueltoDTO[]> {
-    return tenedoresPorTenencia(filtros, tenencia);
   }
 
   /**

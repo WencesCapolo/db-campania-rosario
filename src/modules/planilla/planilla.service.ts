@@ -157,26 +157,9 @@ export class PlanillaService {
     actor: CurrentUser,
     filtros: FiltrosDeMisionerosParaExportar
   ): Promise<Buffer> {
-    const { imagen, ...delRoster } = filtros;
-    let roster = await MisioneroRepository.findFiltrados(
-      acotarALaDiocesis(actor, delRoster, "PlanillaService.misioneros")
+    const roster = await MisioneroRepository.findFiltrados(
+      acotarALaDiocesis(actor, filtros, "PlanillaService.misioneros")
     );
-
-    // El filtro de tenencia, como lo hace el listado: la intersección con los
-    // Tenedores que tienen —o no— alguna imagen, sin mirar dónde está la imagen.
-    if (imagen) {
-      const conOSin = await AsignacionRepository.findTenedoresPorTenencia(imagen);
-      const claves = new Set(conOSin.map((t) => valorDeTenedor(t)));
-      roster = roster.filter((f) =>
-        claves.has(
-          valorDeTenedor(
-            f.tipo === "persona"
-              ? { tipo: "persona", id: f.persona.misionero.id }
-              : { tipo: "matrimonio", id: f.matrimonio.matrimonio.id }
-          )
-        )
-      );
-    }
 
     const tenedores: Tenedor[] = roster.map((f) =>
       f.tipo === "persona"
