@@ -11,7 +11,8 @@ import { getDiocesisLocalidadesAction } from "@/modules/territorio/territorio.ro
 import { ROLE_LABELS } from "@/lib/permissions";
 import { administraRol, rolesAsignables } from "@/lib/authorization/capacidades";
 import { configura } from "@/lib/authorization/capacidades";
-import type { Role } from "@/modules/user/user.schema";
+import { ROLE_HIERARCHY } from "@/modules/user/user.schema";
+import { coincide } from "@/lib/busqueda-en-pantalla";
 import type { UserDTO } from "@/modules/user/user.types";
 import type { InvitacionDTO } from "@/modules/invitacion/invitacion.types";
 import Tarjeta from "@/components/Tarjeta";
@@ -31,7 +32,9 @@ import BajaDeUsuario from "./BajaDeUsuario";
  * buttons sit under the name, below `md` the rol, below `sm` the estado — each
  * rendered twice and shown once.
  *
- * Filter and search live in the address and narrow rows this page already holds.
+ * Filter and search live in the address and narrow rows this page already holds:
+ * one account per Diócesis/Localidad plus the national ones is a few dozen, read
+ * whole rather than paginated.
  * Controls are offered only where the hierarchy allows, and never a baja on your
  * own row; the services ask again.
  *
@@ -105,9 +108,7 @@ export default async function UsuariosPage({
   ].sort(porRangoYBuzon);
 
   const buscadas = buscar
-    ? todas.filter((f) =>
-        normalizar(textoBuscable(f)).includes(normalizar(buscar)),
-      )
+    ? todas.filter((f) => coincide(textoBuscable(f), buscar))
     : todas;
   const filas = buscadas.filter(
     (f) => grupoDe(f) === mostrar || mostrar === "todos",
@@ -423,14 +424,7 @@ function grupoDe(f: Fila): Exclude<Mostrar, "todos"> {
   return f.usuario.deBaja || f.usuario.sinIdentidad ? "sin" : "con";
 }
 
-const RANGO: Record<Role, number> = {
-  admin: 0,
-  asesor_nacional: 1,
-  responsable_diocesano: 2,
-  dirigente_joven: 3,
-};
-
-// By rank, highest first, then by Buzón — the email is the last word so the
+// By rank (ROLE_HIERARCHY), highest first, then by Buzón — the email is the last word so the
 // order never depends on how the rows arrived.
 function porRangoYBuzon(a: Fila, b: Fila): number {
   const rol = (f: Fila) =>
@@ -439,7 +433,8 @@ function porRangoYBuzon(a: Fila, b: Fila): number {
     f.tipo === "usuario" ? f.usuario.email : f.invitacion.email;
 
   return (
-    RANGO[rol(a)] - RANGO[rol(b)] || email(a).localeCompare(email(b), "es")
+    ROLE_HIERARCHY.indexOf(rol(a)) - ROLE_HIERARCHY.indexOf(rol(b)) ||
+    email(a).localeCompare(email(b), "es")
   );
 }
 
@@ -447,14 +442,6 @@ function textoBuscable(f: Fila): string {
   if (f.tipo === "invitacion") return f.invitacion.email;
   const u = f.usuario;
   return `${u.email} ${u.displayName ?? ""}`;
-}
-
-/** «Río Cuarto» is found by «rio cuarto»: nobody types the accent on a phone. */
-function normalizar(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
 }
 
 function primero(v: string | string[] | undefined): string | undefined {
