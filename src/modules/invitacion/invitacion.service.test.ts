@@ -29,25 +29,34 @@ beforeEach(async () => {
   territorio = await crearTerritorioDePrueba();
   admin = await crearActor({ rol: "admin" });
   asesor = await crearActor({ rol: "asesor_nacional" });
-  dirigente = await crearActor({ rol: "dirigente_joven", diocesisLocalidadId: territorio.villaMaria.id });
+  dirigente = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 });
 
 describe("quién puede invitar a quién — historias 7 a 11", () => {
-  it("un Asesor Nacional invita a un Responsable Diocesano y a un Dirigente Joven", async () => {
+  it("un Asesor Nacional invita a un Responsable Diocesano", async () => {
     const r = await InvitacionService.invitar(asesor, {
       email: "responsables@ejemplo.test",
       rol: "responsable_diocesano",
       diocesisLocalidadId: territorio.villaMaria.id,
     });
-    const d = await InvitacionService.invitar(asesor, {
-      email: "dirigentes@ejemplo.test",
-      rol: "dirigente_joven",
-      diocesisLocalidadId: territorio.villaMaria.id,
-    });
 
-    expect([r.estado, d.estado]).toEqual(["pendiente", "pendiente"]);
-    expect([r.rol, d.rol]).toEqual(["responsable_diocesano", "dirigente_joven"]);
+    expect(r.estado).toBe("pendiente");
+    expect(r.rol).toBe("responsable_diocesano");
     expect(r.invitadaPorId).toBe(asesor.id);
+  });
+
+  it("nadie invita a un Dirigente Joven: los jóvenes usan la cuenta de su diócesis (ADR 0022)", async () => {
+    for (const actor of [admin, asesor]) {
+      await expect(
+        InvitacionService.invitar(actor, {
+          email: "dirigentes@ejemplo.test",
+          rol: "dirigente_joven",
+          diocesisLocalidadId: territorio.villaMaria.id,
+        })
+      ).rejects.toThrow(NoAutorizadoError);
+    }
+
+    expect(await InvitacionService.listarPendientes(asesor)).toEqual([]);
   });
 
   it("un admin puede invitar a otro admin — decidido con el usuario el 2026-07-25", async () => {
@@ -73,7 +82,7 @@ describe("aceptar una invitación", () => {
   it("crea el Usuario con el rol invitado", async () => {
     await InvitacionService.invitar(asesor, {
       email: "recien.llegado@ejemplo.test",
-      rol: "dirigente_joven",
+      rol: "responsable_diocesano",
       diocesisLocalidadId: territorio.villaMaria.id,
     });
 
@@ -82,7 +91,7 @@ describe("aceptar una invitación", () => {
     });
     const actor = await entrar(identidad);
 
-    expect(actor?.role).toBe("dirigente_joven");
+    expect(actor?.role).toBe("responsable_diocesano");
   });
 
   it("el id del Usuario es el de la identidad, así que la sesión lo encuentra", async () => {
@@ -150,7 +159,7 @@ describe("aceptar una invitación", () => {
   it("el Usuario invitado queda atribuido a quien lo invitó", async () => {
     await InvitacionService.invitar(asesor, {
       email: "delegado@ejemplo.test",
-      rol: "dirigente_joven",
+      rol: "responsable_diocesano",
       diocesisLocalidadId: territorio.villaMaria.id,
     });
 
@@ -172,7 +181,7 @@ describe("invitaciones pendientes — historias 13 y 14", () => {
     });
     await InvitacionService.invitar(asesor, {
       email: "dos@ejemplo.test",
-      rol: "dirigente_joven",
+      rol: "responsable_diocesano",
       diocesisLocalidadId: territorio.villaMaria.id,
     });
 
@@ -199,7 +208,7 @@ describe("invitaciones pendientes — historias 13 y 14", () => {
   it("quien carga no revoca", async () => {
     const invitacion = await InvitacionService.invitar(asesor, {
       email: "ajena@ejemplo.test",
-      rol: "dirigente_joven",
+      rol: "responsable_diocesano",
       diocesisLocalidadId: territorio.villaMaria.id,
     });
 
@@ -242,7 +251,7 @@ describe("invitaciones pendientes — historias 13 y 14", () => {
     await expect(
       InvitacionService.invitar(asesor, {
         email: dirigente.email,
-        rol: "dirigente_joven",
+        rol: "responsable_diocesano",
         diocesisLocalidadId: territorio.villaMaria.id,
       })
     ).rejects.toThrow(/ya tiene un usuario/);

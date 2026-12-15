@@ -11,6 +11,7 @@ import type {
 } from "./user.types";
 import {
   administraRol,
+  exigirRolQueSeDa,
   configura,
   rolesAsignables,
 } from "@/lib/authorization/capacidades";
@@ -257,6 +258,9 @@ export class UserService {
 
       UserService.exigirPuedeAdministrar(actor, actual.role, operacion);
       UserService.exigirPuedeAdministrar(actor, input.rol, operacion);
+      // Keeping a rol no longer in use is allowed (a new Diócesis/Localidad for
+      // an existing Dirigente Joven); moving somebody into it is not (ADR 0022).
+      if (input.rol !== actual.role) exigirRolQueSeDa(actor, input.rol, operacion);
 
       const diocesisLocalidadId = input.diocesisLocalidadId ?? null;
       if (diocesisLocalidadId) await exigirDiocesisVigente(diocesisLocalidadId);

@@ -128,15 +128,34 @@ describe("dar de baja un Usuario — historia 15", () => {
 describe("el rango acota la administración de Usuarios", () => {
 
   it("un Asesor Nacional cambia el rol de quien carga — historia 16", async () => {
-    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
+    const dirigente = await crearActor({ rol: "dirigente_joven", diocesisLocalidadId: territorio.villaMaria.id });
 
-    const actualizado = await UserService.actualizar(asesor, responsable.id, {
-      rol: "dirigente_joven",
+    const actualizado = await UserService.actualizar(asesor, dirigente.id, {
+      rol: "responsable_diocesano",
       diocesisLocalidadId: territorio.villaMaria.id,
     });
 
-    expect(actualizado.role).toBe("dirigente_joven");
+    expect(actualizado.role).toBe("responsable_diocesano");
   });
+
+  it("nadie pasa a Dirigente Joven, y quien ya lo es lo conserva (ADR 0022)", async () => {
+    const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
+    const dirigente = await crearActor({ rol: "dirigente_joven", diocesisLocalidadId: territorio.villaMaria.id });
+
+    await expect(
+      UserService.actualizar(asesor, responsable.id, {
+        rol: "dirigente_joven",
+        diocesisLocalidadId: territorio.villaMaria.id,
+      })
+    ).rejects.toThrow(NoAutorizadoError);
+
+    const mudado = await UserService.actualizar(asesor, dirigente.id, {
+      rol: "dirigente_joven",
+      diocesisLocalidadId: territorio.zapala.id,
+    });
+    expect(mudado.role).toBe("dirigente_joven");
+  });
+
   it("un Asesor Nacional NO puede ascender a nadie a su propio rango", async () => {
     const responsable = await crearActor({ rol: "responsable_diocesano", diocesisLocalidadId: territorio.villaMaria.id });
 

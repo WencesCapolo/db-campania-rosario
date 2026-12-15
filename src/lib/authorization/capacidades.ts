@@ -12,6 +12,7 @@ import type { Modalidad } from "@/modules/peregrina/peregrina.schema";
  *                             read and write the whole country
  *   responsable_diocesano   → load records of every Modalidad, of its Diócesis/Localidad
  *   dirigente_joven         → load records of the JOV Modalidad, of its Diócesis/Localidad
+ *                             — no longer handed out (ADR 0022)
  *
  * The Diócesis/Localidad bounds reads and writes. The Modalidad bounds only
  * writes: a Dirigente Joven reads every image of its Diócesis.
@@ -37,9 +38,38 @@ export function administraRol(actor: Role, rol: Role): boolean {
   return actor === "admin" || superaEnRango(actor, rol);
 }
 
-/** The rols this rol may hand out, highest first — empty when it manages nobody. */
+/**
+ * Rols that still exist and still work, but are handed out to nobody new.
+ *
+ * The Campaña decided on 2026-12-12 that the jóvenes of a Diócesis/Localidad
+ * share its Responsable's account (ADR 0022), so nobody is invited as a
+ * Dirigente Joven. An account that already has the rol keeps it and keeps its
+ * JOV-only writes; it can still be given de baja or moved to another rol.
+ * Kept in the enum rather than dropped, so the decision can be reopened.
+ */
+const ROLES_SIN_USO: readonly Role[] = ["dirigente_joven"];
+
+/** Whether a rol may be given to somebody — by invitation or by a change of rol. */
+export function seDaElRol(rol: Role): boolean {
+  return !ROLES_SIN_USO.includes(rol);
+}
+
+/** Refuses to hand out a rol that is no longer in use (ADR 0022). */
+export function exigirRolQueSeDa(actor: CurrentUser, rol: Role, operacion: string): void {
+  if (seDaElRol(rol)) return;
+
+  registrarDenegacion({ actor, operacion, motivo: `intento de dar el rol sin uso ${rol}` });
+  throw new NoAutorizadoError(
+    "Ese rol ya no se da: los jóvenes usan la cuenta del Responsable Diocesano de su diócesis."
+  );
+}
+
+/**
+ * The rols this rol may hand out, highest first — empty when it manages nobody.
+ * Drops the rols no longer in use, so no form offers what the service refuses.
+ */
 export function rolesAsignables(actor: Role): Role[] {
-  return ROLE_HIERARCHY.filter((rol) => administraRol(actor, rol));
+  return ROLE_HIERARCHY.filter((rol) => administraRol(actor, rol) && seDaElRol(rol));
 }
 
 /** Refuses a rol that may hand out no rol at all: it invites nobody, and sees no pending list. */
@@ -58,7 +88,10 @@ export function exigirPuedeInvitarAlRol(
   rol: Role,
   operacion: string
 ): void {
-  if (administraRol(actor.role, rol)) return;
+  if (administraRol(actor.role, rol)) {
+    exigirRolQueSeDa(actor, rol, operacion);
+    return;
+  }
 
   registrarDenegacion({ actor, operacion, motivo: `intento de invitar al rol ${rol}` });
   throw new NoAutorizadoError(

@@ -114,16 +114,16 @@ export function nombreDeTenedorEnLista(t: TenedorConNombre): string {
 }
 
 /**
- * A login, never a person.
+ * An account, never a person.
  *
- * A Buzón is shared by everybody who does one function (ADR 0016), so the
- * record cannot answer *who* registered a period of charge. This function exists
- * so that no screen has to remember that: there is nothing here that could
- * render a name, because there is no name in `RegistroDTO` to render. Every
- * Buzón covers the country, so the record says so rather than naming a place.
+ * The account of a Diócesis/Localidad is shared by its Responsable and its
+ * jóvenes (ADR 0022), and before that a Buzón was shared by a whole function
+ * (ADR 0016), so the record cannot answer *who* registered a period of charge.
+ * This function exists so that no screen has to remember that: there is
+ * nothing here that could render a name, because there is no name in
+ * `RegistroDTO` to render.
  */
 export function registro(a: AsignacionDTO): string {
-  const entrega = "Entrega registrada a nivel nacional";
-  if (!a.cerradaPor) return `${entrega}.`;
-  return `${entrega}; devolución a nivel nacional.`;
+  if (!a.cerradaPor) return "Entrega registrada en la plataforma.";
+  return "Entrega y devolución registradas en la plataforma.";
 }

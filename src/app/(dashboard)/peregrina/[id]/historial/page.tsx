@@ -31,7 +31,7 @@ import CorregirAsignacion from "./CorregirAsignacion";
  * page needed the same three, and this copy was the one left behind to drift.
  * `registro` is the one that matters: it takes a `RegistroDTO`, which has no name
  * field in it at all, so no screen can render "registrada por María Pérez" about
- * a Buzón that everybody in one function shares.
+ * an account that a whole Diócesis/Localidad shares (ADR 0022).
  *
  * Every period carries a Corregir control — story 17. This is the right screen for
  * it and the only one: a correction is made while reading the chain and noticing

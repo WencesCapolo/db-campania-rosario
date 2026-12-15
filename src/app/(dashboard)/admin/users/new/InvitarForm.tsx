@@ -18,8 +18,9 @@ import type { Role } from "@/modules/user/user.schema";
  *
  * The rol list is the one the Actor may actually hand out, resolved on the
  * server, so the form cannot offer an escalation the service would refuse. The
- * two rols that load records are asked for their Diócesis/Localidad (ADR 0018);
- * the other two cover the country and are not.
+ * rol that loads records is asked for its Diócesis/Localidad (ADR 0018); the
+ * other two cover the country and are not. Dirigente Joven is not offered: the
+ * jóvenes share the account of their Diócesis/Localidad (ADR 0022).
  *
  * On the primitives, and one thing that was wrong is fixed rather than restyled:
  * the failure and the confirmation were both `text-neutral-900` paragraphs, so
@@ -37,7 +38,7 @@ export default function InvitarForm({
 
   const [email, setEmail] = useState("");
   const [rol, setRol] = useState<Role>(
-    rolesDisponibles[rolesDisponibles.length - 1] ?? "dirigente_joven",
+    rolesDisponibles[rolesDisponibles.length - 1] ?? "responsable_diocesano",
   );
   const [diocesisLocalidadId, setDiocesisLocalidadId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +92,11 @@ export default function InvitarForm({
 
       <Campo
         etiqueta="Correo"
-        ayuda="Ahí va a llegarle el enlace para entrar. No hay contraseñas: nadie se registra por su cuenta."
+        ayuda={
+          llevaDiocesis(rol)
+            ? "El Gmail de la diócesis: lo usan el Responsable y los jóvenes. Conviene uno creado para esto, no el personal de nadie."
+            : "Ahí va a llegarle el enlace para entrar. No hay contraseñas: nadie se registra por su cuenta."
+        }
         type="email"
         autoComplete="email"
         required

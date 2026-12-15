@@ -85,8 +85,9 @@ Decididos el 2026-12-09, en cuatro ADR. En este orden, una rama cada uno:
 | B | **Hecho.** Registro de cambios: tabla `cambio`, triggers, `set_config` del Usuario en cada escritura, test de que ninguna queda sin Usuario, pantalla para admin | 0020 | — | medio |
 | C | **Hecho.** Una cuenta por Diócesis/Localidad: territorio en `users` e `invitacion` con `check`, alcance de lectura (de `ea4a303`), regla de territorio en escrituras y entregas, listas y Tablero acotados con planes medidos, baja de los Buzones compartidos, CONTEXT.md y CLAUDE.md al día | 0018 | B conviene antes, para que el cambio de cuentas quede registrado | grande |
 | D | **Hecho.** Planilla por Diócesis/Localidad: filas de sólo imagen, nueva / ya cargada / conflicto, plantilla protegida | 0021 | C, A | medio |
+| E | **Hecho.** Cuenta compartida por Diócesis/Localidad (decidido por el equipo EAN el 2026-12-12): un Gmail por diócesis para el Responsable y sus jóvenes, `dirigente_joven` ya no se da, ningún texto presenta al registrador como persona | 0022 | C | chico |
 
-Antes de C: la lista de los ~53 Gmail con su Diócesis/Localidad, y confirmar cuántos días de recuperación da el plan de Neon.
+Falta para dar accesos: la lista de los ~53 Gmail, uno por Diócesis/Localidad (ADR 0022), pedida al P. José María Iturrería el 2026-12-12. Y confirmar cuántos días de recuperación da el plan de Neon.
 
 ## Not yet specced
 

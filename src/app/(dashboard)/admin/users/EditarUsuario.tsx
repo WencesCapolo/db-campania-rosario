@@ -99,7 +99,12 @@ export default function EditarUsuario({
             <Eleccion
               etiqueta="Rol"
               value={rol}
-              opciones={rolesDisponibles.map((r) => ({
+              // A rol no longer handed out (ADR 0022) is still this Usuario's own:
+              // listed so the dropdown can show it, and keeping it is allowed.
+              opciones={(rolesDisponibles.includes(rolActual)
+                ? rolesDisponibles
+                : [...rolesDisponibles, rolActual]
+              ).map((r) => ({
                 valor: r,
                 etiqueta: ROLE_LABELS[r],
               }))}

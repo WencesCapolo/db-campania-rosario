@@ -1,6 +1,6 @@
 # Una cuenta por Diócesis/Localidad: cada uno lee y escribe sólo la suya
 
-2026-12-09. Reemplaza ADR 0016 en lo que tiene de alcance: vuelve a haber territorio en los dos rols que cargan, y ahora acota también las lecturas. Toca ADR 0011 en lo que dice del Buzón compartido. Migración 0019.
+2026-12-09. Reemplaza ADR 0016 en lo que tiene de alcance: vuelve a haber territorio en los dos rols que cargan, y ahora acota también las lecturas. Toca ADR 0011 en lo que dice del Buzón compartido. Migración 0019. **Corregida por ADR 0022:** la cuenta de una Diócesis/Localidad la comparten su Responsable y sus jóvenes, y `dirigente_joven` ya no se da; lo que aquí se dice de cuentas personales y de «Registrada por» nombrando a una persona ya no vale.
 
 ## Lo que pasó
 

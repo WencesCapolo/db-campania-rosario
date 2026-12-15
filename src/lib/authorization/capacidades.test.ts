@@ -493,18 +493,23 @@ describe("quien carga no configura", () => {
     });
   }
 
-  it("un Asesor Nacional invita a los dos", async () => {
-    const a = await InvitacionService.invitar(asesor, {
-      email: "dirigentes@ejemplo.test",
-      rol: "dirigente_joven",
-      diocesisLocalidadId: territorio.villaMaria.id,
-    });
+  it("un Asesor Nacional invita al Responsable, y a nadie como Dirigente Joven (ADR 0022)", async () => {
     const b = await InvitacionService.invitar(asesor, {
       email: "responsables@ejemplo.test",
       rol: "responsable_diocesano",
       diocesisLocalidadId: territorio.villaMaria.id,
     });
+    expect(b.rol).toBe("responsable_diocesano");
 
-    expect([a.rol, b.rol]).toEqual(["dirigente_joven", "responsable_diocesano"]);
+    await expect(
+      InvitacionService.invitar(asesor, {
+        email: "dirigentes@ejemplo.test",
+        rol: "dirigente_joven",
+        diocesisLocalidadId: territorio.villaMaria.id,
+      })
+    ).rejects.toThrow(NoAutorizadoError);
+
+    const pendientes = await InvitacionService.listarPendientes(asesor);
+    expect(pendientes.map((i) => i.email)).toEqual(["responsables@ejemplo.test"]);
   });
 });
