@@ -3,10 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import SelectorDeTerritorio from "@/modules/territorio/SelectorDeTerritorio";
-import { createMisioneroAction } from "@/modules/misionero/misionero.router";
-import { createMatrimonioAction } from "@/modules/misionero/matrimonio.router";
-import { createPeregrinaAction } from "@/modules/peregrina/peregrina.router";
-import { asignarAction } from "@/modules/asignacion/asignacion.router";
+import { altaConEntregaAction } from "@/modules/asignacion/asignacion.router";
 import Boton from "@/components/Boton";
 import Campo from "@/components/Campo";
 import { AYUDA_WHATSAPP } from "@/lib/whatsapp";
@@ -19,20 +16,15 @@ import {
   OPCIONES_DE_CENTRO,
   createMisioneroSchema,
 } from "@/modules/misionero/misionero.types";
-import {
-  createMatrimonioSchema,
-  type Tenedor,
-} from "@/modules/misionero/matrimonio.types";
+import { createMatrimonioSchema } from "@/modules/misionero/matrimonio.types";
 import type { PeregrinaDTO } from "@/modules/peregrina/peregrina.types";
 import { MODALIDAD_LABELS } from "@/modules/peregrina/peregrina.types";
 import CamposDePeregrinaForm, {
   CampoDeFechaDeConsagracion,
   useCamposDePeregrina,
-  type DatosParaAlta,
   type Rotulacion,
   OPCIONES_DE_ROTULACION,
 } from "@/modules/peregrina/CamposDePeregrina";
-import { nombreDeTenedor } from "@/lib/formato";
 import {
   useValidacionAlSalir,
   type ValidacionAlSalir,
@@ -317,57 +309,12 @@ export default function CrearMisioneroForm({
   const campoEmail = esMatrimonio ? "emailA" : "email";
   const campoFecha = esMatrimonio ? "fechaConsagracionA" : "fechaConsagracion";
 
-  /** La imagen, cuando la persona ya existe: un error acá es «quedó a medias», no «falló el alta». */
-  async function entregarImagen(
-    tenedor: Tenedor,
-    datosDeImagen: DatosParaAlta | null,
-  ): Promise<{ identificacion: string } | { error: string }> {
-    let id = peregrinaId;
-    let identificacion =
-      disponibles.find((p) => p.id === peregrinaId)?.identificacion ?? "";
-
-    if (entrega === "nueva" && datosDeImagen) {
-      // El territorio de la imagen es el de la persona que se la lleva: es donde
-      // vive, y es la única respuesta que este formulario tiene.
-      const creada = await createPeregrinaAction({
-        ...datosDeImagen,
-        diocesisLocalidadId,
-      });
-      if (!creada.ok) return { error: creada.error };
-      id = creada.data.id;
-      identificacion = creada.data.identificacion;
-    }
-
-    // Al matrimonio, no a uno de los dos: es un Tenedor y no dos (ADR 0010).
-    const asignada = await asignarAction({
-      peregrinaId: id,
-      tenedor,
-      nota: null,
-    });
-    if (!asignada.ok) return { error: asignada.error };
-
-    return { identificacion };
-  }
-
   function guardar(seguirCargando: boolean) {
     setError(null);
     setGuardado(null);
     setIdentificacionEntregada(null);
 
-    if (!diocesisLocalidadId) {
-      setError("Elegí una Diócesis/Localidad.");
-      return;
-    }
-
-    if (entrega === "existente" && !peregrinaId) {
-      setError(
-        "Elegí la imagen peregrina asignada, o poné «Ninguna por ahora».",
-      );
-      return;
-    }
-
-    // La imagen nueva se valida antes de cargar a nadie: si falta su número o
-    // su numeración, mejor decirlo ahora que dejar a la persona cargada sola.
+    // La imagen nueva se valida en pantalla, campo por campo, antes de enviar.
     const datosDeImagen =
       entrega === "nueva" ? imagenNueva.paraAlta(rotulacion) : null;
     if (entrega === "nueva" && !datosDeImagen) return;
@@ -376,75 +323,59 @@ export default function CrearMisioneroForm({
     // son de la casa. El teléfono no — es de cada persona, y en un matrimonio son
     // dos.
     const casa = {
-      diocesisLocalidadId,
+      diocesisLocalidadId: diocesisLocalidadId ?? "",
       centroTipo: centroTipo || null,
       centroNombre: centroNombre.trim() || null,
     };
 
     empezar(async () => {
-      // El alta del matrimonio es una transacción del lado del servidor —los dos
-      // Misioneros y el matrimonio, o ninguno— y por eso es una sola llamada.
-      const resultado = esMatrimonio
-        ? await createMatrimonioAction({
-            ...casa,
-            nombreA: nombre,
-            apellidoA: apellido,
-            telefonoA: telefono.trim() || null,
-            whatsappA: whatsapp.trim() || null,
-            emailA: email.trim() || null,
-            fechaConsagracionA: fechaConsagracion || null,
-            nombreB,
-            apellidoB,
-            telefonoB: telefonoB.trim() || null,
-            whatsappB: whatsappB.trim() || null,
-            emailB: emailB.trim() || null,
-            fechaConsagracionB: fechaConsagracionB || null,
-          })
-        : await createMisioneroAction({
-            ...casa,
-            nombre,
-            apellido,
-            telefono: telefono.trim() || null,
-            whatsapp: whatsapp.trim() || null,
-            email: email.trim() || null,
-            fechaConsagracion: fechaConsagracion || null,
-          });
+      const resultado = await altaConEntregaAction({
+        quien: esMatrimonio
+          ? {
+              tipo: "matrimonio",
+              datos: {
+                ...casa,
+                nombreA: nombre,
+                apellidoA: apellido,
+                telefonoA: telefono.trim() || null,
+                whatsappA: whatsapp.trim() || null,
+                emailA: email.trim() || null,
+                fechaConsagracionA: fechaConsagracion || null,
+                nombreB,
+                apellidoB,
+                telefonoB: telefonoB.trim() || null,
+                whatsappB: whatsappB.trim() || null,
+                emailB: emailB.trim() || null,
+                fechaConsagracionB: fechaConsagracionB || null,
+              },
+            }
+          : {
+              tipo: "persona",
+              datos: {
+                ...casa,
+                nombre,
+                apellido,
+                telefono: telefono.trim() || null,
+                whatsapp: whatsapp.trim() || null,
+                email: email.trim() || null,
+                fechaConsagracion: fechaConsagracion || null,
+              },
+            },
+        imagen:
+          entrega === "nueva"
+            ? { tipo: "nueva", datos: datosDeImagen }
+            : entrega === "existente"
+              ? { tipo: "existente", peregrinaId }
+              : { tipo: "ninguna" },
+      });
 
       if (!resultado.ok) {
         setError(resultado.error);
         return;
       }
 
-      // Un nombre y un Tenedor, cualquiera haya sido la rama: de acá para abajo la
-      // pantalla no vuelve a preguntar de qué clase es.
-      const dato = resultado.data;
-      const tenedor: Tenedor =
-        "misioneroA" in dato
-          ? { tipo: "matrimonio", id: dato.id }
-          : { tipo: "persona", id: dato.id };
-      const persona =
-        "misioneroA" in dato
-          ? nombreDeTenedor({ tipo: "matrimonio", matrimonio: dato })
-          : nombreDeTenedor({ tipo: "persona", persona: dato });
-      const quedoCargado =
-        tenedor.tipo === "matrimonio" ? "quedaron cargados" : "quedó cargado";
-
-      let entregado: string | null = null;
-      if (entrega !== "ninguna") {
-        const imagen = await entregarImagen(tenedor, datosDeImagen);
-
-        if ("error" in imagen) {
-          // La persona quedó cargada y la imagen no. Decirlo y quedarse acá: si
-          // esto navegara a la ficha, el siguiente intento sería cargarla de nuevo.
-          setError(
-            `${persona} ${quedoCargado}, pero la imagen no quedó a su cargo: ${imagen.error} Podés entregársela desde «Entregar una imagen».`,
-          );
-          if (enListado) router.refresh();
-          return;
-        }
-
-        entregado = imagen.identificacion;
-      }
+      const { tenedor, nombre: persona, asignacion } = resultado.data;
+      const entregado = asignacion?.peregrina.identificacion ?? null;
 
       if (!seguirCargando) {
         // A la ficha del Tenedor, que en un matrimonio es la del matrimonio y no

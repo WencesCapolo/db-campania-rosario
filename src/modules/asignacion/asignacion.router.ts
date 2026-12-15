@@ -5,6 +5,11 @@ import { getCurrentUser } from "@/lib/get-current-user";
 import { revalidatePath } from "next/cache";
 import { AsignacionService } from "./asignacion.service";
 import {
+  altaConEntrega,
+  altaConEntregaSchema,
+  type AltaConEntrega,
+} from "./asignacion.alta";
+import {
   asignarSchema,
   corregirSchema,
   devolverSchema,
@@ -87,6 +92,26 @@ export async function getOpcionesParaAsignarAction(): Promise<{
 }
 
 // ── Writes ────────────────────────────────────────────────────────────────────
+
+/** Un Misionero o un Matrimonio nuevo, con la imagen que se lleva, en una transacción. */
+export async function altaConEntregaAction(
+  input: unknown
+): Promise<ActionResult<AltaConEntrega>> {
+  const actor = await getCurrentUser();
+
+  const parsed = altaConEntregaSchema.safeParse(input);
+  if (!parsed.success) return invalido(parsed.error);
+
+  const result = await aResultado(() => altaConEntrega(actor, parsed.data));
+
+  if (result.ok) {
+    revalidatePath("/misionero");
+    const { asignacion } = result.data;
+    if (asignacion) revalidarTenencia(asignacion.peregrina.id, asignacion.tenedor);
+  }
+
+  return result;
+}
 
 export async function asignarAction(
   input: unknown
