@@ -197,7 +197,7 @@ export const TENENCIAS = ["libre", "asignada"] as const;
 export type Tenencia = (typeof TENENCIAS)[number];
 
 export const TENENCIA_LABELS: Record<Tenencia, string> = {
-  libre: "No la tiene nadie",
+  libre: "En custodia de la Campaña",
   asignada: "En manos de un Misionero",
 };
 

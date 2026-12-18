@@ -340,7 +340,7 @@ export default async function MisioneroPage({
         />
 
         <BotonEnlace href="/asignacion/new" tono="secundario">
-          Entregar una imagen
+          Registrar cambio del portador de una imagen
         </BotonEnlace>
       </main>
     </div>

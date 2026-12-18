@@ -26,7 +26,7 @@ function destinos({ puedeAdministrar, filtroPropio }: Props) {
     // toque desde cualquier pantalla.
     // Quien carga una sola Modalidad llega con ella filtrada, y la puede sacar:
     // el filtro es una comodidad, no un límite (ADR 0016).
-    { ruta: "/tablero", href: `/tablero${filtroPropio}`, texto: "Tablero" },
+    { ruta: "/tablero", href: `/tablero${filtroPropio}`, texto: "Información General" },
     // Usuarios y Territorio son la configuración, y los mismos dos rols la hacen
     // (ADR 0016): a quien carga registros no se le ofrece un destino que sólo
     // lo rechazaría.

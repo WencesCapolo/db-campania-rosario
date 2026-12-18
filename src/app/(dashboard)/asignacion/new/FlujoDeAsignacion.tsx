@@ -85,7 +85,7 @@ export default function FlujoDeAsignacion({
         titulo="Todavía no hay Misioneros cargados"
         mensaje="Una imagen se entrega a un Misionero o a un Matrimonio, así que hay que cargarlos primero."
         accion={
-          <BotonEnlace href="/misionero/new">Cargar un Misionero</BotonEnlace>
+          <BotonEnlace href="/misionero/new">Registrar un Misionero</BotonEnlace>
         }
       />
     );
@@ -169,7 +169,7 @@ export default function FlujoDeAsignacion({
             opciones={opcionesDeTenedor}
             alElegir={setValor}
             sinCoincidencias={(b) =>
-              `Nadie se llama «${b}». Revisá lo que escribiste, o cargalo desde «Cargar un Misionero».`
+              `Nadie se llama «${b}». Revisá lo que escribiste, o cargalo desde «Registrar un Misionero».`
             }
           />
 

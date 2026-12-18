@@ -304,7 +304,7 @@ export class PlanillaService {
           f.errores.push(
             `La imagen ${img.codigoEscrito} ya la tiene ` +
               `${nombreDeTenedor(encontrada.tenedorActual)}. Para pasársela a ` +
-              "otra persona, usá «Entregar una imagen» en la plataforma."
+              "otra persona, usá «Registrar cambio del portador de una imagen» en la plataforma."
           );
         }
         continue;

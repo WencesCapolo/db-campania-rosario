@@ -70,7 +70,7 @@ export default async function PeregrinaListaPage({
               </p>
 
               <h1 className="mt-3 font-stretch-condensed text-4xl leading-tight font-bold text-azul sm:text-5xl">
-                Peregrinas
+                Imágenes Peregrina
               </h1>
 
               {/* Decoración: #ac954f da 2.9:1 y no lleva nada encima. */}
@@ -112,6 +112,33 @@ export default async function PeregrinaListaPage({
           >
             <AltaRapida rotulacion="vieja" />
           </SeccionDeAlta>
+          {/* Va relleno y último, como iba en Inicio: es lo único de acá que
+              cambia quién tiene una imagen. */}
+          <Link
+            href="/asignacion/new"
+            className="flex min-h-24 items-center gap-5 bg-azul px-5 py-5 no-underline hover:bg-azul-noche sm:px-6"
+          >
+            <span className="flex flex-1 flex-col gap-1">
+              <span className="font-stretch-condensed text-2xl leading-tight font-bold text-white">
+                Registrar cambio del portador de una imagen
+              </span>
+              <span className="text-base leading-snug text-white">
+                Una imagen pasó a otras manos.
+              </span>
+            </span>
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-6 w-6 shrink-0 text-white"
+            >
+              <path d="m9 5 7 7-7 7" />
+            </svg>
+          </Link>
         </div>
 
         <div className="overflow-hidden rounded-marco border-2 border-borde-suave bg-papel">

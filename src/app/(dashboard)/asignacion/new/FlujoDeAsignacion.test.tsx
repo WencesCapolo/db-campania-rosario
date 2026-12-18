@@ -351,7 +351,7 @@ describe("FlujoDeAsignacion", () => {
     // A picker with nothing in it has to say what to do and give a way to get
     // there.
     await expect
-      .element(pantalla.getByRole("link", { name: "Cargar un Misionero" }))
+      .element(pantalla.getByRole("link", { name: "Registrar un Misionero" }))
       .toHaveAttribute("href", "/misionero/new");
   });
 

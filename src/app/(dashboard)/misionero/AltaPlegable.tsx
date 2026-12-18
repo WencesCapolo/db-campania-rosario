@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 /**
- * «Cargar un Misionero», cerrado hasta que alguien lo pide.
+ * «Registrar un Misionero», cerrado hasta que alguien lo pide.
  *
  * La pantalla se abre más para buscar a alguien que para cargarlo, y el alta
  * abierta empujaba la tabla dos pantallas abajo en un teléfono. Así que el
@@ -12,7 +12,7 @@ import { useState, type ReactNode } from "react";
  * Un botón con `aria-expanded` y no un `<details>`: el disparador vive en el
  * encabezado, al lado del título de la pantalla, y el formulario fuera de él —
  * un `<summary>` tiene que ser el primer hijo de lo que abre. El botón dice lo
- * que hace con palabras, «Cargar un Misionero» o «Cerrar el alta», además de la
+ * que hace con palabras, «Registrar un Misionero» o «Cerrar el alta», además de la
  * flecha, y cambia de relleno a borde al abrirse.
  *
  * Cerrar esconde y no desmonta. Quien cierra a mitad de una ficha para mirar la
@@ -53,7 +53,7 @@ export default function AltaPlegable({
                 : "border-transparent bg-azul text-white hover:bg-azul-noche")
             }
           >
-            {abierta ? "Cerrar el alta" : "Cargar un Misionero"}
+            {abierta ? "Cerrar el alta" : "Registrar un Misionero"}
             <span aria-hidden>{abierta ? "▴" : "▾"}</span>
           </button>
         </div>
@@ -69,7 +69,7 @@ export default function AltaPlegable({
           id="titulo-alta-de-misionero"
           className="font-stretch-condensed text-2xl leading-tight font-bold text-azul"
         >
-          Cargar un Misionero
+          Registrar un Misionero
         </h2>
         <p className="mt-1 mb-5 text-base leading-relaxed text-tinta-suave">
           {bajada}

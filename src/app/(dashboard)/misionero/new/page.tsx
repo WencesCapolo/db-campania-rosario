@@ -7,7 +7,7 @@ import Volver from "@/components/Volver";
 import CrearMisioneroForm from "../CrearMisioneroForm";
 
 /**
- * Cargar un Misionero.
+ * Registrar un Misionero.
  *
  * `getCurrentUser()` is awaited and its result unused on purpose: it is what
  * turns an anonymous request into a redirect to sign-in, and an authenticated
@@ -30,7 +30,7 @@ export default async function NuevoMisioneroPage() {
     <main className="mx-auto w-full max-w-3xl space-y-6 px-5 py-6">
       <div className="space-y-2">
         <Volver href="/misionero">Volver a Misioneros</Volver>
-        <h1 className="text-3xl font-bold text-tinta">Cargar un Misionero</h1>
+        <h1 className="text-3xl font-bold text-tinta">Registrar un Misionero</h1>
         <p className="text-base leading-relaxed text-tinta-suave">
           Una persona de la Campaña, o un matrimonio. No entra al sistema ni
           tiene contraseña: es quien puede tener una imagen a cargo.

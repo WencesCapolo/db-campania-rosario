@@ -33,7 +33,7 @@ import CamposDePeregrinaForm, {
 import { useValidacionAlSalir } from "@/lib/validacion-al-salir";
 
 /**
- * Cargar un Misionero o un Matrimonio, y opcionalmente la imagen que se lleva.
+ * Registrar un Misionero o un Matrimonio, y opcionalmente la imagen que se lleva.
  * Una página y no pasos: es transcripción. Todo va en una sola transacción
  * (`altaConEntregaAction`): si la entrega se rechaza, nadie queda cargado.
  */
@@ -342,8 +342,8 @@ export default function CrearMisioneroForm({
 
         <p className="text-base leading-relaxed text-tinta-suave">
           {esMatrimonio
-            ? "Si ya se llevaron una Peregrina, se puede dejar registrado acá mismo, y queda a cargo del matrimonio y no de uno de los dos. Si no, dejalo en «Ninguna por ahora»: después se entrega desde «Entregar una imagen»."
-            : "Si ya se llevó una Peregrina, se puede dejar registrado acá mismo. Si no, dejalo en «Ninguna por ahora»: después se entrega desde «Entregar una imagen»."}
+            ? "Si ya se llevaron una Peregrina, se puede dejar registrado acá mismo, y queda a cargo del matrimonio y no de uno de los dos. Si no, dejalo en «Ninguna por ahora»: después se entrega desde «Registrar cambio del portador de una imagen»."
+            : "Si ya se llevó una Peregrina, se puede dejar registrado acá mismo. Si no, dejalo en «Ninguna por ahora»: después se entrega desde «Registrar cambio del portador de una imagen»."}
         </p>
 
         <Eleccion
@@ -366,7 +366,7 @@ export default function CrearMisioneroForm({
               <p>
                 No hay imágenes libres en esta Diócesis/Localidad. Registrá una
                 nueva acá arriba, o entregale una que esté en otra casa desde
-                «Entregar una imagen», que cierra el período de quien la tiene.
+                «Registrar cambio del portador de una imagen», que cierra el período de quien la tiene.
               </p>
             </Mensaje>
           ) : (

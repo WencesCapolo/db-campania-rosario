@@ -46,8 +46,8 @@ export default async function TerritorioPage() {
       <header>
         <h1 className="text-3xl font-bold text-tinta">Territorio</h1>
         <p className="mt-1 text-base text-tinta-suave">
-          Las Provincias y Diócesis/Localidades que se pueden elegir al cargar
-          imágenes, Misioneros y accesos.
+          Diócesis/Comunidades y Provincias donde se encuentra la Campaña del
+          Rosario.
         </p>
       </header>
 

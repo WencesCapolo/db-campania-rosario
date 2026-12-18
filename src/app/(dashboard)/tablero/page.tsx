@@ -66,7 +66,7 @@ export default async function TableroPage({
       <main className="mx-auto w-full max-w-5xl space-y-5 px-4 py-6 sm:px-5">
         <header>
           <h1 className="font-stretch-condensed text-4xl leading-tight font-bold text-azul">
-            Tablero
+            Información General
           </h1>
           <p className="mt-1 text-lg text-tinta-suave">
             Toda la Campaña

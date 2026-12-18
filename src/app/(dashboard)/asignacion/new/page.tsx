@@ -19,7 +19,7 @@ export default async function NuevaAsignacionPage() {
     <main className="mx-auto w-full max-w-3xl space-y-6 px-5 py-6">
       <div className="space-y-2">
         <Volver href="/peregrina">Volver a Peregrinas</Volver>
-        <h1 className="text-3xl font-bold text-tinta">Entregar una imagen</h1>
+        <h1 className="text-3xl font-bold text-tinta">Registrar cambio del portador de una imagen</h1>
         <p className="text-base leading-relaxed text-tinta-suave">
           Registrá que una Peregrina pasó a un Misionero o a un Matrimonio. Si
           ya la tiene otro, se cierra su período y queda en el historial.

@@ -215,7 +215,7 @@ export function PorConsagracion({
               href={aListado(filtros, { tenencia: "libre" })}
               className={`${PASTILLA} underline`}
             >
-              No las tiene nadie:{" "}
+              En custodia de la Campaña:{" "}
               <b className="ml-1 tabular-nums">{tablero.sinTenencia}</b>
             </Link>
           </li>

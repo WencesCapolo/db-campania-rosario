@@ -55,7 +55,7 @@ export default async function CambiosPage({
       <header>
         <h1 className="text-3xl font-bold text-tinta">Registro de cambios</h1>
         <p className="mt-1 text-base text-tinta-suave">
-          Cada alta, edición y borrado, con la cuenta que lo hizo y qué había antes. La cuenta de una diócesis la comparten su Responsable y sus jóvenes.
+          Cada alta, edición y borrado, con la cuenta que lo hizo y qué había antes.
         </p>
       </header>
 

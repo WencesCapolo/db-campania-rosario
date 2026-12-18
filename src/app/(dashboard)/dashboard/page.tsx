@@ -4,8 +4,8 @@ import { getCurrentUser } from "@/lib/get-current-user";
 import { filtroPropio } from "@/lib/authorization/capacidades";
 
 /**
- * Inicio — tres botones, y nada más: un hub y no un tablero. «Entregar una imagen»
- * va último y relleno porque es el único que tiene consecuencias.
+ * Inicio — dos botones, y nada más: un hub y no un tablero. Registrar un cambio
+ * de portador vive dentro de «Imágenes Peregrina», no acá.
  */
 
 type Acceso = {
@@ -19,21 +19,16 @@ type Acceso = {
 const accesos = (filtro: string): Acceso[] => [
   {
     href: `/peregrina${filtro}`,
-    titulo: "Peregrinas",
-    descripcion: "Buscar una imagen y ver dónde está",
+    titulo: "Imágenes Peregrina",
+    descripcion:
+      "Registrar imagen nueva, antigua o registrar cambio de portador de una imagen",
     principal: false,
   },
   {
     href: "/misionero",
     titulo: "Misioneros",
-    descripcion: "Buscar una persona y ver qué tiene",
+    descripcion: "Búsqueda y registro de Misioneros",
     principal: false,
-  },
-  {
-    href: "/asignacion/new",
-    titulo: "Entregar una imagen",
-    descripcion: "Registrar que una imagen cambió de manos",
-    principal: true,
   },
 ];
 

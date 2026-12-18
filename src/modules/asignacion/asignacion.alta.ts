@@ -12,7 +12,7 @@ import { AsignacionService } from "./asignacion.service";
 import type { AsignacionDTO } from "./asignacion.types";
 
 /**
- * Cargar un Misionero o un Matrimonio y, en el mismo paso, la imagen que se
+ * Registrar un Misionero o un Matrimonio y, en el mismo paso, la imagen que se
  * lleva: una que ya existe o una nueva, registrada en su Diócesis/Localidad.
  *
  * Un caso de uso que cruza tres módulos, así que compone sus servicios en vez
