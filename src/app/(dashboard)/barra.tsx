@@ -62,23 +62,20 @@ export function Barra(props: Props) {
   return (
     <header className="border-b-2 border-borde bg-papel">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3">
-        {/* El logo de Schoenstatt Argentina, el mismo del sitio. `alt=""` porque el
-            nombre de la Campaña está al lado en texto: es identidad, no dato. */}
+        {/* El logo oficial de la Campaña. Ya trae el nombre escrito, así que el
+            `alt` es lo que el link dice: lleva a Inicio. */}
         <Link
           href="/dashboard"
-          className="inline-flex min-h-12 items-center gap-3 rounded-marco px-1 text-lg font-bold text-azul no-underline"
+          className="inline-flex min-h-12 items-center rounded-marco px-1 no-underline"
         >
           <Image
-            src="/logo-schoenstatt-arg.png"
-            alt=""
-            width={320}
-            height={320}
-            aria-hidden
-            className="h-10 w-10 shrink-0"
+            src="/logo-campania.png"
+            alt="Campaña del Rosario — Inicio"
+            width={660}
+            height={202}
+            priority
+            className="h-14 w-auto shrink-0"
           />
-          <span className="font-stretch-condensed text-xl">
-            Campaña del Rosario
-          </span>
         </Link>
 
         <nav aria-label="Secciones" className="ml-auto flex flex-wrap items-center gap-2">
